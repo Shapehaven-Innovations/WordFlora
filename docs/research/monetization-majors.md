@@ -180,7 +180,7 @@ Use the name "Plus Forever". "Grand Garden" is already taken by the endgame (`Gr
 - The amended COPPA Rule has been fully in force since 2026-04-22 [B4].
 
 **Scope of the first version**
-- A $4.99 iPad and iPhone app. The main app is iPhone only today (`TARGETED_DEVICE_FAMILY = 1`), and schools mostly use iPads, so iPad layout is new work.
+- A $4.99 iPad and iPhone app. The main app runs on iPhone and iPad (`TARGETED_DEVICE_FAMILY = "1,2"`, required since 1.0 shipped with iPad; corrected 2026-11-08) but has no iPad-specific layout, and schools mostly use iPads, so an iPad layout is new work.
 - Kids Category, ages 6 to 8 and 9 to 11.
 - No ads SDK, StoreKit, CloudKit, network or accounts.
 - Up to 36 local student profiles: picture plus first name or nickname, with one store per profile.

@@ -132,14 +132,14 @@ Anything that fails: write it down, mark blocker or 1.1, tell the lead. Blockers
 
 ## Part D. Screenshots plan (Mon 11-16 to Wed 11-18, after the regression)
 
-Full plan: `docs/setup/screenshot-plan.md`. Summary: 8 shots per size, same order and captions, from the Release-equivalent simulator build or the phone.
+Full plan: `docs/setup/screenshot-plan.md` (revised 2026-11-08). Summary: 7 shots in one size, plus optional header and search results images, from the simulator build of the merged tip.
 
-- Sizes: 6.9-inch (1320 x 2868, iPhone 17 Pro Max) required; 6.5-inch (1242 x 2688) if the runtime exists, else upload the 6.9-inch set only [check ASC on the day]. iPhone only.
-- Shots: Home mid-game; puzzle in progress; Garden grid; plant page; visitors' book; a weather day; Shed with pots (and the pack entry if shipped); one dark mode shot.
-- Run only `FidelityScreensUITests` with `TEST_RUNNER_SCREENSHOT_DIR=<folder>` under the build lock; the weather shot needs a small new test (add to the G6 brief if not already in).
+- Sizes: 6.3-inch (1206 x 2622, iPhone 17 simulator) is the required "Dynamic Island (medium)" set; 6.9-inch is optional and skipped. **iPad 13-inch (2064 x 2752) is also required**: 1.0 shipped with iPad support and an update cannot drop it (ASC error 90101 on the 1.1 upload, 2026-11-08); `docs/store-assets/screenshots-ipad/`.
+- Shots: Home mid-game; puzzle in progress; Garden grid; plant page; weather forecast card; visitors' book; one dark mode shot. (Shed cut; spare.)
+- Run `FidelityScreensUITests` one test at a time with `TEST_RUNNER_SCREENSHOT_DIR=<folder>` under the build lock; `testCardScreens` gives the weather shot (no new test needed).
 - Check size with `sips -g pixelWidth -g pixelHeight`; no keyboard, no debug banner, no ad, no age question, no under-13 variants, no AX XXXL shots.
-- Add captions in an editor, export without alpha, keep sources outside the repo.
-- IAP review screenshots from the real G6 build: `plus_lifetime` (the three-row Plus page with real prices, matching the shipping paywall), `pack_frost_lantern` if shipped, `plus_yearly` and `plus_monthly` (reuse).
+- Add captions in an editor, export without alpha; files live in `docs/store-assets/` (owner decision 2026-11-08; the `/docs` gitignore line must be lifted or the files force-added).
+- IAP review screenshots: `plus_lifetime`, `plus_yearly`, `plus_monthly` (one three-row Plus page capture, `-uitest-prices`), `pack_frost_lantern` (Seasons page), in `docs/store-assets/iap/`.
 
 ## Part E. Submission steps and dates
 

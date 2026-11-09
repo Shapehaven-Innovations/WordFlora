@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iPad Layout</title><link rel="stylesheet" href="../theme.css"><script src="../theme.js"></script>
+<style>.wrap{max-width:1300px;margin:0 auto;padding:24px 16px 60px}h1{margin:0 0 4px}p{color:var(--muted);margin:0 0 18px;max-width:900px}
+h2{margin:36px 0 10px;font-size:20px}.pair{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+figure{margin:0;background:var(--surface);border-radius:18px;box-shadow:var(--shadow);padding:10px;max-width:340px}figure img{width:320px;display:block;border-radius:12px}figure.land{max-width:440px}figure.land img{width:420px}figcaption{font-size:13px;font-weight:800;margin-top:8px}figcaption small{display:block;color:var(--muted);font-weight:600}
+.tg{font-family:inherit;font-weight:800;border:0;border-radius:999px;padding:10px 18px;background:var(--accent);color:var(--accent-ink);cursor:pointer;min-height:44px}
+a{color:var(--text)}</style></head><body><div class="wrap">
+<h1>iPad layout: before and after</h1>
+<p>iPad Pro 13-inch simulator (iOS 26.5), 2064 x 2752 shown at reduced size. Before: the old build stretched every screen to the full 1032 pt width.
+After (v2, owner: "bigger, but should work the same"): in a regular-width window the whole app draws about 1.35 x larger (text and icons through Dynamic Type, three steps up to at most xxxLarge; art through one shared scale), in a column up to 960 pt (1240 pt for the grid and list pages, so a 13-inch in landscape gets more cards a row). Home is centred on the screen, the puzzle has 54 pt tiles and taller keys, the Shed tools are wide two- or three-column cards, the plans sit side by side, and the navigation bar is solid so scrolled pages never run under the title.
+Compact width (every iPhone, Slide Over, narrow Split View) is unchanged; the iPhone pairs at the end show the same frames before and after.
+<a href="../">Back to the preview</a> · <button class="tg" onclick="wfToggle()">Toggle page theme</button></p>
+<div id="out"></div></div>
+<script>
+const P=[
+ ['Home','before-home','after-home'],
+ ['Puzzle','before-puzzle','after-puzzle'],
+ ['Win card','before-win','after-win'],
+ ['Visitors','before-visitors','after-visitors'],
+ ['Plus','before-plus','after-plus'],
+ ['Settings','before-settings','after-settings'],
+ ['Shed (before is at xxxLarge text)','before-shed-xxxl','after-shed'],
+];
+const A=['garden-full','plant','shed','shed-pots','levels','badges','grand','forecast','visitors-book','plus','settings'];
+const L=['home','plant','puzzle','shed','garden-full','visitors','guide'];
+const K=['home','plant','garden-full','visitors','shed','puzzle'];
+const I=['home','plant','garden','game'];
+const f=(n,cap,sub,cls='')=>`<figure class="${cls}"><a href="shots/${n}.jpg"><img loading="lazy" src="shots/${n}.jpg" alt="${cap}" onerror="this.closest('figure').style.display='none'"></a><figcaption>${cap}<small>${sub}</small></figcaption></figure>`;
+let h=P.map(([t,b,a])=>`<h2>${t}</h2><div class="pair">${f(b,'Before','stretched')}${f(a,'After','readable column')}</div>`).join('');
+h+=`<h2>More screens, after</h2><div class="pair">${A.map(n=>f('after-'+n,n,'portrait')).join('')}</div>`;
+h+=`<h2>Landscape, after (13-inch)</h2><div class="pair">${L.map(n=>f('after-land-'+n,n,'landscape','land')).join('')}</div>`;
+h+=`<h2>Dark, after</h2><div class="pair">${K.map(n=>f('after-dark-'+n,n,'dark')).join('')}</div>`;
+h+=`<h2>iPad Air 11-inch and iPad mini, after</h2><div class="pair">${['home','puzzle','shed','garden-full'].map(n=>f('after-11-'+n,n,'11-inch')).join('')}${['home','puzzle','shed','garden-full'].map(n=>f('after-mini-'+n,n,'mini')).join('')}${['home','shed'].map(n=>f('after-mini-land-'+n,n,'mini landscape','land')).join('')}</div>`;
+h+=`<h2>iPhone 17: no change</h2><div class="pair">${I.map(n=>f('iphone-before-'+n,n+' before','iPhone')+f('iphone-after-'+n,n+' after','iPhone')).join('')}</div>`;
+document.getElementById('out').innerHTML=h;
+</script></body></html>

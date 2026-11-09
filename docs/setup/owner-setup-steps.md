@@ -555,12 +555,19 @@ Note the spec cites 2.5.18 for ad display requirements; same guideline URL.
 Done in the project: `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO` on the app target, because the app uses only standard OS encryption (HTTPS, CloudKit) and AdMob/UMP use HTTPS only. App Store Connect will not ask each upload. Answer "No" to non-exempt encryption if asked **(legal responsibility is yours)**.
 
 ### D6. Screenshots (sizes required)
-Apple lets you supply only the largest size per device family; it scales down **(verify in UI)**. Current required sets (as I recall; verify in App Store Connect > Screenshot Specifications):
-| Device | Size (portrait px) |
-|---|---|
-| iPhone 6.9" | 1320 x 2868 (also accepts 1290 x 2796) |
-| iPhone 6.5" | 1284 x 2778 or 1242 x 2688 (fallback) |
-Min 1, max 10 per size. The app is iPhone only (`TARGETED_DEVICE_FAMILY = 1` on the app and widget), so no iPad screenshots are needed. On an iPad it runs as an iPhone app, and App Store Connect does not ask for iPad screenshots for an iPhone-only build **(verify in UI)**. Source: https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications **(not fetched; verify)**.
+Revised 2026-11-08 from your ASC UI and Apple's pages (fetched that day). Apple now names the sizes by display class; the **required** set is "iPhone with Dynamic Island (medium display)", which your UI shows as "6.1 or 6.3 inch". Larger sets are optional and ASC scales the medium set for them. Full plan, shot list, captions and the header/search image brief: `docs/setup/screenshot-plan.md`. Files live in the repo under `docs/store-assets/` (your decision; see the gitignore note below).
+| Slot | Size (portrait px) | Plan |
+|---|---|---|
+| iPhone 6.3" (Dynamic Island, medium) | **1206 x 2622** | Primary: 7 shots from the `WF Shots iPhone 17` simulator (`docs/store-assets/screenshots-6.3/`) |
+| iPhone 6.1" (same slot) | 1179 x 2556 | Only if ASC refuses the 6.3" files **(verify in UI; one set should do)** |
+| iPhone 6.9" / 6.5" | 1320 x 2868 / 1284 x 2778 | Optional, skipped for 1.0 |
+| App preview (video) | 886 x 1920 (portrait) | Optional, not for 1.0 |
+| Product page header | 3840 x 1646 (21:9) .png/.jpg | Optional composed graphic (`docs/store-assets/header/`) |
+| Search results image | 3:2 1920 x 1280 to 3840 x 2560, or the 16:9 universal 5244 x 2950 .png (also usable as header: "Use header asset in search results") | Optional composed graphic (`docs/store-assets/search-results/`) **(verify which slot offers 5244 x 2950 in your UI)** |
+| **iPad 13"** | **2064 x 2752** (or 2048 x 2732) | **Required.** 7 shots from the `WF Shots iPad 13` simulator (`docs/store-assets/screenshots-ipad/`). The 11" and smaller iPad sets are optional (ASC scales the 13" set). |
+Min 1, max 10 per size; no alpha channel in any image. **iPad: required (corrected 2026-11-08).** Your 1.1 upload failed with ASC error 90101 because 1.0 shipped with iPad support (`TARGETED_DEVICE_FAMILY = "1,2"`) and Apple does not allow an update to drop a device family; the project is being set back to `"1,2"`. Apple's page: the iPad 13" set is "Required if app runs on iPad". The earlier "iPhone only, no iPad screenshots" line here was wrong for this app. Sources: https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications/ and https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications (both fetched 2026-11-08). The header and search images show on iOS 27 and later per a third-party summary **(verify; Apple's page text did not say)**.
+
+**Gitignore note (owner):** `.gitignore` line 11 (`/docs`, added in `1529c08`) ignores every new file under `docs/`, so the new PNGs in `docs/store-assets/` will not show in `git status` and `git add .` skips them. Either drop that line (the docs are tracked anyway) or add the files with `git add -f docs/store-assets`. Your call before you commit the assets.
 
 ### D7. Name and trademark check
 1. Search the App Store (and Google Play) for "WordFlora", "Word Flora", "Wordflora".
@@ -691,7 +698,7 @@ Signing OK on device:       yes/no (first error line: ______)
 1. Keep `beta.WordFlora` as the permanent bundle ID, or switch before A4 (it cannot change after).
 2. Exact product IDs (`plus_yearly`/`plus_monthly` vs prefixed) since they are permanent.
 3. Territories and whether to adjust Apple's auto-converted prices.
-4. iPad: decided, iPhone only for now (`TARGETED_DEVICE_FAMILY = 1`). Adding iPad later needs iPad layouts checked and iPad screenshots.
+4. iPad: **not a free choice any more.** 1.0 shipped with `TARGETED_DEVICE_FAMILY = "1,2"`, so every update must keep iPad (ASC error 90101 on the 1.1 upload confirmed it). The project goes back to `"1,2"`, the iPad layouts get a check, and the iPad 13" screenshot set (2064 x 2752) is required (D6). Removing iPad would need a new app record, not an update.
 5. One banner unit or one per screen.
 6. Which developer website/domain hosts privacy policy and `app-ads.txt`.
 
@@ -699,5 +706,5 @@ Signing OK on device:       yes/no (first error line: ______)
 - Intro-offer UI labels and sandbox tester screens (Apple pages returned "Not Found").
 - CloudKit Console button names, SwiftData-specific schema initialisation (page fetches returned outlines only).
 - AdMob console labels for child-directed, Privacy & messaging, blocking controls, and test-device screens (not fetched).
-- Current screenshot sizes and the new age-rating tiers.
+- The new age-rating tiers. (Screenshot sizes were confirmed from Apple's pages on 2026-11-08; see D6.)
 - Whether the old `tagForChildDirectedTreatment`/`tagForUnderAgeOfConsent` are removed in the newest SDK (documented as deprecated).
