@@ -22,10 +22,12 @@ struct SeasonsView: View {
                 // No Restore here: the app's one Restore purchases is in WordFlora Settings, and it brings packs back too.
             }
             .padding(.horizontal, Space.gutter).padding(.vertical, Space.card).padding(.bottom, Space.section)
+            .readableColumn()
         }
         .background(Color.appBackground.ignoresSafeArea())
         .navigationTitle(PackCatalog.Copy.seasonsTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .task { await store.loadPackProducts() }
         .onChange(of: message) { _, new in if let new { AccessibilityNotification.Announcement(new).post() } }
         .sheet(item: $gate) { challenge in

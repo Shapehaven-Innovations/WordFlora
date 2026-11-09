@@ -47,6 +47,8 @@ struct KeyboardView: View {
     var enabled = true
 
     @Environment(\.colorScheme) private var colorScheme
+    /// iPad (regular width): keys 1.35 x the iPhone height (`IPadScale`); 1 on iPhone.
+    @Environment(\.uiScale) private var uiScale
     @State private var width: CGFloat = 0
     @ScaledMetric(relativeTo: .title3) private var scaledKeyHeight: CGFloat = KeyboardLayout.keyHeight
     @ScaledMetric(relativeTo: .caption2) private var scaledMark: CGFloat = PuzzleInk.usedGlyphSize
@@ -113,7 +115,7 @@ struct KeyboardView: View {
                 .accessibilityHidden(true)
             }
             .foregroundStyle(foreground(s))
-            .frame(width: width, height: KeyboardLayout.keyHeight(scaled: scaledKeyHeight))
+            .frame(width: width, height: KeyboardLayout.keyHeight(scaled: scaledKeyHeight) * uiScale)
             .background(background(s), in: shape)
             .overlay(shape.stroke(Color.appPrimaryText.opacity(s == .unused ? 0.14 : 0)))
             // A 1 pt lip under an unused key, as on the iOS keyboard, so keys stand off the cream.

@@ -299,7 +299,7 @@ struct ButterflyView: View {
                     Button("Play again") { summary = nil; game = nil; start() }.buttonStyle(PrimaryButtonStyle())
                     Button(VisitorsCopy.done) { router.back() }.buttonStyle(SecondaryButtonStyle())
                 }
-                .padding(20).background(Color.appBackground, in: RoundedRectangle(cornerRadius: 24)).padding(24)
+                .padding(20).background(Color.appBackground, in: RoundedRectangle(cornerRadius: 24)).padding(24).readableColumn(Space.readableCard)
             }.scrollBounceBehavior(.basedOnSize)
         }
     }
@@ -466,7 +466,11 @@ struct VisitorsView: View {
     /// Two cards a row, one at accessibility text sizes.
     /// The count ring grows with its number, so "12" stays inside it at every text size.
     @ScaledMetric(relativeTo: .title3) private var ring: CGFloat = 62
-    private var albumColumns: Int { typeSize.isAccessibilitySize ? 1 : 2 }
+    /// iPad (regular width): three cards to a row in the readable column, as My Garden.
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var albumColumns: Int { typeSize.isAccessibilitySize ? 1 : (sizeClass == .regular ? (columnWidth >= Space.wideColumn ? 4 : 3) : 2) }
+    /// iPad: the column's width, for four cards a row when there is room (`Space.wideColumn`).
+    @State private var columnWidth: CGFloat = 0
     private var albumRows: [[VisitorSpecies]] {
         stride(from: 0, to: VisitorCatalog.all.count, by: albumColumns).map {
             Array(VisitorCatalog.all[$0 ..< min($0 + albumColumns, VisitorCatalog.all.count)])
@@ -493,7 +497,7 @@ struct VisitorsView: View {
                     ForEach(albumRows, id: \.first!.id) { row in
                         HStack(spacing: 12) {
                             ForEach(row, id: \.id) { v in albumCard(v, album: album) }
-                            if row.count < albumColumns { Color.clear.frame(maxWidth: .infinity) }
+                            ForEach(0..<(albumColumns - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                         }
                         .fixedSize(horizontal: false, vertical: true)     // both cards take the taller one's height
                     }
@@ -503,10 +507,13 @@ struct VisitorsView: View {
                                      live: app.entitlements.packIsLive(PackCatalog.frostLanternId), columns: albumColumns) { detail = $0 }
             }
             .padding(.horizontal, Space.gutter).padding(.vertical, Space.card)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if sizeClass == .regular { columnWidth = $0 } }
+            .readableColumn(Space.readableWide)
         }
         .background(Color.appBackground.ignoresSafeArea())
         .navigationTitle(VisitorsCopy.title)
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .sheet(item: $detail) { v in VisitorDetailSheet(visitor: v).environment(app) }
         .onAppear { app.recordQuest(.visitedVisitors) }
     }

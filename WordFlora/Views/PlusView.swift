@@ -4,6 +4,8 @@ import UIKit
 
 struct PlusView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.uiScale) private var uiScale
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var selected: PlusChoice = .yearly
     @State private var busy = false
     @State private var retrying = false
@@ -31,7 +33,7 @@ struct PlusView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("plus.grownUpsIntro")
                 }
-                FlowerView(petals: 8).frame(height: 120).accessibilityHidden(true)
+                FlowerView(petals: 8).frame(height: 120 * uiScale).accessibilityHidden(true)
                 Text(PlusPlan.groupName).font(Theme.font(.largeTitle, weight: .bold)).foregroundStyle(Color.appPrimaryText)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)                    // full width, as the gate title (AX5 dynamicType read)
@@ -78,12 +80,14 @@ struct PlusView: View {
                 .font(Theme.font(.footnote)).foregroundStyle(Color.secondaryText)
             }
             .padding(.horizontal, Space.gutter).padding(.vertical, Space.card).padding(.bottom, Space.section)
+            .readableColumn()
             // The plans give way to the active card with a soft spring (a fade with Reduce Motion).
             .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8), value: store.state.hasPlus)
         }
         .background(Color.appBackground.ignoresSafeArea())
         .navigationTitle("Plus")
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .task { await store.loadProducts() }
         .sheet(item: $gate) { challenge in
             ParentalGateSheet(challenge: challenge, onPass: { gate = nil; run(afterGate) }, onCancel: { gate = nil })
@@ -115,12 +119,17 @@ struct PlusView: View {
         } else {
             let yearlyPrice = store.price(for: .yearly).map { ($0 as NSDecimalNumber).doubleValue } ?? 0
             let monthlyPrice = store.price(for: .monthly).map { ($0 as NSDecimalNumber).doubleValue } ?? 0
-            VStack(spacing: 12) {
+            // iPad (regular width): the plans side by side; one under the other on iPhone and at the accessibility sizes.
+            let row = sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+            (row ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(spacing: 12))) {
                 planCard(.yearly, extra: yearlyPrice > 0 ? yearlyExtra(yearly: yearlyPrice, monthly: monthlyPrice) : nil)
                 planCard(.monthly, extra: nil)
                 // While the store loads every row waits (as the plans do); once it answers without Plus Forever, no row.
                 if store.offers(.lifetime) || !store.offersAnything { lifetimeCard }
             }
+            // iPad row: the row takes the tallest card's height and every card fills it (the cards stretch inside
+            // `choiceCard`), so the three choices and their circles line up. The iPhone stack is not fixed: unchanged.
+            .fixedSize(horizontal: false, vertical: row)
             if store.offers(selected) {
                 let price = store.displayPrice(for: selected) ?? ""
                 let copy = PaywallCopy.make(choice: selected, displayPrice: price, trialEligible: store.trialEligible && selected == .yearly)
@@ -181,6 +190,9 @@ struct PlusView: View {
     /// the right, so nothing is pushed off the screen at the largest accessibility sizes. No price line while loading.
     private func choiceCard(_ choice: PlusChoice, title: String, badge: String?, lines: [(String, Color)], price: String?) -> some View {
         let isSelected = selected == choice
+        // iPad row of cards (see the plans row): each card fills the row's height; the badge keeps one line, since the
+        // narrow cards on an 11-inch or mini iPad wrapped "Best value" onto two lines. Compact width: nil, unchanged.
+        let inRow = sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
         return Button { selected = choice } label: {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -193,7 +205,7 @@ struct PlusView: View {
                         Text(title).font(Theme.font(.headline)).fixedSize(horizontal: false, vertical: true)
                         if let badge {
                             Text(badge).font(Theme.font(.caption, weight: .bold)).foregroundStyle(Color.appPrimaryText)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .fixedSize(horizontal: inRow, vertical: true)
                                 .padding(.horizontal, 8).padding(.vertical, 3).background(Color.appAccent.opacity(0.3), in: RoundedRectangle(cornerRadius: 10))
                         }
                     }
@@ -211,7 +223,7 @@ struct PlusView: View {
                     .accessibilityHidden(true)
             }
             .foregroundStyle(Color.appPrimaryText)
-            .padding(Space.card).frame(maxWidth: .infinity)
+            .padding(Space.card).frame(maxWidth: .infinity, maxHeight: inRow ? .infinity : nil)
             .background(Color.appSurface, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(isSelected ? Color.successText : Color.appPrimaryText.opacity(0.1), lineWidth: isSelected ? 2 : 1))
         }

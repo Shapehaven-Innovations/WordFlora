@@ -646,6 +646,9 @@ struct ShedPotsSection: View {
     @State private var message: String?
     @State private var newPots = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// iPad: the grid's width, for four pots a row when there is room (`Space.wideColumn`).
+    @State private var gridWidth: CGFloat = 0
 
     var body: some View {
         // The heading and its line side by side, stacked at the accessibility sizes (chosen from the size, not measured).
@@ -685,9 +688,9 @@ struct ShedPotsSection: View {
 
     /// The cards in an eager grid, so the cards in a row share one height.
     private func grid(_ pots: [Pot]) -> some View {
-        let columns = GridColumns.count(.shedPots, for: typeSize)
+        let columns = GridColumns.count(.shedPots, for: typeSize, regular: sizeClass == .regular, width: gridWidth + 2 * Space.gutter)
         return Grid(horizontalSpacing: GridColumns.spacing(.shedPots), verticalSpacing: 8) {
-            ForEach(GridColumns.rows(pots, .shedPots, for: typeSize), id: \.first?.id) { row in
+            ForEach(GridColumns.rows(pots, .shedPots, for: typeSize, regular: sizeClass == .regular, width: gridWidth + 2 * Space.gutter), id: \.first?.id) { row in
                 GridRow {
                     ForEach(row) { card($0) }
                     ForEach(0..<max(0, columns - row.count), id: \.self) { _ in
@@ -696,6 +699,7 @@ struct ShedPotsSection: View {
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if sizeClass == .regular { gridWidth = $0 } }
     }
 
     /// Who uses the pot, as VoiceOver hears it ("In use by Passionflower").

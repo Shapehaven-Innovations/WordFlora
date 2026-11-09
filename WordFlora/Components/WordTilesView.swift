@@ -29,8 +29,9 @@ enum TileLayout {
 
     /// `longest`: letters in the longest word. `width`: the room for one row. `preferred`: the tile size the text size
     /// asks for (40 at the default size, from a scaled metric); it is kept between 22 and 40.
-    static func metrics(longest: Int, width: CGFloat, preferred: CGFloat = maxSide) -> Metrics {
-        let cap = min(maxSide, max(minSide, preferred.isFinite ? preferred.rounded(.down) : maxSide))
+    /// `largest`: the biggest a tile may get (40 on iPhone; `maxSide` x the iPad scale in a regular-width window).
+    static func metrics(longest: Int, width: CGFloat, preferred: CGFloat = maxSide, largest: CGFloat = maxSide) -> Metrics {
+        let cap = min(largest, max(minSide, preferred.isFinite ? preferred.rounded(.down) : largest))
         let room = width.isFinite && width > 0 ? width : fallbackWidth
         let n = max(1, longest)
         func largestSide(fitting count: Int) -> CGFloat? {
@@ -78,9 +79,12 @@ struct WordTilesView: View {
     /// The tile size grows and shrinks with the text size, kept between 22 and 40 by `TileLayout`.
     @ScaledMetric(relativeTo: .title) private var preferredSide: CGFloat = TileLayout.maxSide
     @State private var width: CGFloat = 0
+    /// iPad (regular width): tiles up to 40 x 1.35 = 54 pt (`IPadScale`); 1 on iPhone.
+    @Environment(\.uiScale) private var uiScale
 
     private var metrics: TileLayout.Metrics {
-        TileLayout.metrics(longest: word.split(separator: " ").map(\.count).max() ?? 0, width: width, preferred: preferredSide)
+        TileLayout.metrics(longest: word.split(separator: " ").map(\.count).max() ?? 0, width: width,
+                           preferred: preferredSide * uiScale, largest: TileLayout.maxSide * uiScale)
     }
 
     var body: some View {

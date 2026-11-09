@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class WordFloraUITests: XCTestCase {
@@ -767,8 +768,12 @@ final class FidelityScreensUITests: XCTestCase {
             XCTAssertTrue(tile.waitForExistence(timeout: 5))
             for _ in 0..<10 where !tile.isHittable { app.swipeUp() }
             tile.tap()
-            XCTAssertTrue(app.buttons["tend-repot"].waitForExistence(timeout: 5))
-            app.buttons["tend-repot"].tap()
+            let repot = app.buttons["tend-repot"]
+            XCTAssertTrue(repot.waitForExistence(timeout: 5))
+            // At AX XXXL the Repot row sits half under the bottom of the page: a tap on a row that is not hittable is
+            // retried by XCTest but opens nothing (the G6 iPhone rerun, 2026-11-09), so scroll it into view first.
+            for _ in 0..<6 where !repot.isHittable { app.swipeUp(); usleep(400_000) }
+            repot.tap()
             XCTAssertTrue(app.buttons["repot-go"].waitForExistence(timeout: 5))
             sleep(2); shot("repot-\(look.0)")
             app.terminate()
@@ -868,6 +873,17 @@ final class FidelityScreensUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Store screenshot: a puzzle drawn from the real word bank (no `-uitest-word`, whose fixed word carries the clue
+    /// "A test hint"). Light only; the word changes per run, so pick a good frame (`docs/setup/screenshot-plan.md`).
+    func testStorePuzzleScreen() {
+        launch(Self.looks[0], ["-uitest-gardened"])
+        app.buttons["Play"].tap()
+        XCTAssertTrue(app.buttons["Z"].waitForExistence(timeout: 8))
+        for ch in "EAOQZ" { app.buttons[String(ch)].tap() }      // three vowels, two unlikely letters: right and wrong keys
+        sleep(1); shot("store-puzzle-light")
+        app.terminate()
+    }
+
     /// The cards over Home and the game: forecast card, weather banner, break card, the Grand Garden and the seed's
     /// wake sheet.
     func testCardScreens() {
@@ -890,6 +906,106 @@ final class FidelityScreensUITests: XCTestCase {
             sleep(2); shot("grand-\(look.0)")
             app.terminate()
         }
+    }
+
+    /// iPad only (skipped on an iPhone): the main screens and the sheets over them (repot, wake, badge detail, the
+    /// grown-up gate) in portrait and in landscape, light, default text size, for the layout check of the centred
+    /// column (`ReadableColumn`; `docs/pm/g6-device-checklist.md`). Shots are `fid-ipad-<port|land>-<screen>`.
+    func testIPadTour() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad layouts only")
+        executionTimeAllowance = 1200                                   // twelve launches on a slow simulator
+        let light = Self.looks[0]
+        for (orientation, tag) in [(UIDeviceOrientation.portrait, "port"), (.landscapeLeft, "land")] {
+            XCUIDevice.shared.orientation = orientation
+            // `-uitest-badges`: earned badges, so Green Thumb is a button that opens the detail sheet (BadgesUITests).
+            launch(light, ["-uitest-gardened", "-uitest-everything", "-uitest-badges"])
+            sleep(2); shot("ipad-\(tag)-home")
+            app.buttons["tile-Badges"].tap()
+            // A fresh simulator draws the 37 badge cards slowly the first time (over 5 s on a loaded Mac).
+            XCTAssertTrue(app.navigationBars["Badges"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["badge.green_thumb"].waitForExistence(timeout: 15))
+            sleep(1); shot("ipad-\(tag)-badges")
+            app.buttons["badge.green_thumb"].tap()
+            XCTAssertTrue(app.buttons["badge.done"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-badge-detail")
+            app.buttons["badge.done"].tap()
+            app.terminate()
+            launch(light, ["-uitest-gardened", "-uitest-everything", "-uitest-album", "-uitest-points=12"])
+            app.buttons["Shed"].tap()
+            XCTAssertTrue(app.buttons["shed.tool.can"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-shed")
+            app.swipeUp(); sleep(1); shot("ipad-\(tag)-shed-2")
+            app.terminate()
+            launch(light, ["-uitest-gardened", "-uitest-everything", "-uitest-album"])
+            app.buttons["Visitors"].tap()
+            XCTAssertTrue(app.buttons["Say hello"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-visitors")
+            app.terminate()
+            launch(light, ["-uitest-gardened", "-uitest-everything"])
+            app.buttons["Levels"].tap()
+            XCTAssertTrue(app.staticTexts["Garden Path"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-levels")
+            app.terminate()
+            launch(light, ["-uitest-gardened", "-uitest-everything"])
+            app.buttons["Settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-settings")
+            let plus = app.buttons["Remove ads and sync with iCloud"]
+            for _ in 0..<14 where !(plus.exists && plus.isHittable) { app.swipeUp() }
+            plus.tap()
+            XCTAssertTrue(app.staticTexts["WordFlora Plus"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-plus")
+            app.terminate()
+            launch(light, ["-uitest-plant=daisy", "-uitest-pots"])
+            app.buttons["Garden"].tap()
+            let daisy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Daisy'")).firstMatch
+            XCTAssertTrue(daisy.waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-garden")
+            daisy.tap()
+            XCTAssertTrue(app.buttons["tend-repot"].waitForExistence(timeout: 5))
+            sleep(2); shot("ipad-\(tag)-plant")
+            for _ in 0..<6 where !app.buttons["tend-repot"].isHittable { app.swipeUp() }
+            app.buttons["tend-repot"].tap()
+            XCTAssertTrue(app.buttons["repot-go"].waitForExistence(timeout: 5))
+            sleep(2); shot("ipad-\(tag)-repot")
+            app.terminate()
+            launch(light, ["-uitest-seed"])
+            app.buttons["Garden"].tap()
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Clover'")).firstMatch.tap()
+            let wake = app.buttons["Wake Clover"]
+            XCTAssertTrue(wake.waitForExistence(timeout: 5))
+            for _ in 0..<6 where !wake.isHittable { app.swipeUp() }
+            wake.tap()
+            XCTAssertTrue(app.buttons["wake-butterflies"].waitForExistence(timeout: 5))
+            sleep(1); shot("ipad-\(tag)-wake")
+            app.terminate()
+            launch(light, ["-uitest-word=LOTUS"])
+            app.buttons["Play"].tap()
+            XCTAssertTrue(app.buttons["Z"].waitForExistence(timeout: 8))
+            for ch in "ZX" { app.buttons[String(ch)].tap() }
+            sleep(1); shot("ipad-\(tag)-game")
+            for ch in "LOTUS" { app.buttons[String(ch)].tap() }
+            XCTAssertTrue(app.staticTexts["New plant found!"].waitForExistence(timeout: 8))
+            sleep(2); shot("ipad-\(tag)-win")
+            app.terminate()
+            launch(light, ["-uitest-age=under13"])
+            app.buttons["Settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            let privacy = app.buttons["Privacy Policy"]
+            for _ in 0..<8 where !(privacy.exists && privacy.isHittable) { app.swipeUp() }
+            privacy.tap()
+            XCTAssertTrue(app.textFields["parentalGate.answer"].waitForExistence(timeout: 3))
+            sleep(1); shot("ipad-\(tag)-grown-up-gate")
+            app.buttons["Cancel"].tap()
+            app.terminate()
+            XCUIDevice.shared.appearance = .light
+            app.launchArguments = ["-uitest"]
+            app.launch()
+            XCTAssertTrue(app.buttons["Under 13"].waitForExistence(timeout: 12))
+            sleep(1); shot("ipad-\(tag)-age")
+            app.terminate()
+        }
+        XCUIDevice.shared.orientation = .portrait
     }
 }
 
@@ -1124,8 +1240,14 @@ final class PlusForeverUITests: XCTestCase {
         let yearly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Yearly'")).firstMatch
         let monthly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Monthly'")).firstMatch
         XCTAssertTrue(yearly.isSelected, "Yearly stays the default")
-        XCTAssertLessThan(yearly.frame.minY, monthly.frame.minY)
-        XCTAssertLessThan(monthly.frame.minY, lifetime.frame.minY, "Plus Forever sits under Yearly and Monthly")
+        // iPhone and the accessibility sizes stack the cards; the iPad row (PlusView `row`) puts them side by side.
+        if lifetime.frame.minX > monthly.frame.minX + 1 {
+            XCTAssertLessThan(yearly.frame.minX, monthly.frame.minX)
+            XCTAssertLessThan(monthly.frame.minX, lifetime.frame.minX, "Plus Forever sits right of Yearly and Monthly in the iPad row")
+        } else {
+            XCTAssertLessThan(yearly.frame.minY, monthly.frame.minY)
+            XCTAssertLessThan(monthly.frame.minY, lifetime.frame.minY, "Plus Forever sits under Yearly and Monthly")
+        }
         XCTAssertFalse(lifetime.label.lowercased().contains("best"), "no badge on Plus Forever")
         scrollTo(lifetime); lifetime.tap()
         XCTAssertTrue(lifetime.isSelected)

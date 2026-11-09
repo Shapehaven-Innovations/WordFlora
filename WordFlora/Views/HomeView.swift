@@ -84,6 +84,10 @@ struct HomeView: View {
     /// B4: the Home banner slot at the anchored adaptive height (known before the ad loads, so the page never jumps).
     @State private var bannerHeight: CGFloat = AdBannerView.slotHeight
     @State private var showNudge = false
+    /// iPad: the scroll area's height, for `centredWhenShort`.
+    @State private var scrollHeight: CGFloat = 0
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.uiScale) private var uiScale
     @State private var playStarting = false
     /// This visit showed a forecast or the weather, so the ad banner stays away (spec section 8).
     @State private var weatherVisit = false
@@ -170,14 +174,18 @@ struct HomeView: View {
                             .textCase(.uppercase).kerning(1.4)
                             .font(Theme.font(.caption, weight: .bold)).foregroundStyle(Color.secondaryText)
                             .padding(.horizontal, 4)
-                            .sceneScrim()           // Frost & Lantern: loose text over the snow bank gets the 60 % scrim
+                            .sceneScrim()           // Frost & Lantern: loose text over the snow bank gets the scene scrim
                             .accessibilityAddTraits(.isHeader)
                         exploreGrid(unlocked)
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
+                    .readableColumn()
+                    .centredWhenShort(scrollHeight)
                     .onPreferenceChange(LabelLinesKey.self) { if reportsLayout { labelLines = $0 } }
                 }
+                // iPad: the page's height, so a short Home sits in the middle of the screen (CentredWhenShort).
+                .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { if sizeClass == .regular { scrollHeight = $0 } }
             }
             if showNudge {
                 NudgeCard(puzzle: NudgeCardCopy.puzzleTarget(dailyBloomOpen: unlocked.contains(.dailyBloom),
@@ -230,7 +238,9 @@ struct HomeView: View {
     private func hero(days: Int, roseStock: Int, roseProgress: Int, showRose: Bool, wordsTowardPlant: Int?) -> some View {
         HStack(alignment: singleColumn ? .top : .center, spacing: 14) {
             FlowerView(petals: 8, sway: false)
-                .frame(width: singleColumn ? 64 : 92, height: singleColumn ? 76 : 110)
+                // iPad: the hero flower is a third larger again than the plain scale (owner: bigger, fill the screen).
+                .frame(width: (singleColumn ? 64 : 92) * uiScale * (uiScale > 1 ? 1.3 : 1),
+                       height: (singleColumn ? 76 : 110) * uiScale * (uiScale > 1 ? 1.3 : 1))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Guess words. Grow a garden.")
@@ -384,7 +394,7 @@ struct HomeView: View {
             }
             .font(Theme.font(.title2, weight: .heavy))
             .foregroundStyle(Color.ink)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .frame(maxWidth: .infinity, minHeight: 64 * uiScale)
             .padding(.vertical, singleColumn ? 8 : 0)
             .background(Color.appAccent, in: shape)       // flat accent: the audit reads gradients and glows as low contrast
             .contentShape(shape)
@@ -506,13 +516,16 @@ struct HomeView: View {
                         iconView
                         text
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // iPad: the tile grows with the page (CentredWhenShort), so its icon and word sit in the middle.
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: uiScale > 1 ? .center : .top)
                 }
             }
             .padding(.horizontal, row ? 14 : 8)
             .padding(.top, row ? 10 : 14).padding(.bottom, row ? 10 : 12)
             // The whole tile is 96pt (rows 64pt, 72pt at accessibility sizes), padding included, as in home-v2.
-            .frame(maxWidth: .infinity, minHeight: row ? (singleColumn ? 72 : 64) : 96)
+            // iPad grid tiles may grow to 230 pt when the page is shorter than the screen (CentredWhenShort); iPhone: nil.
+            .frame(maxWidth: .infinity, minHeight: (row ? (singleColumn ? 72 : 64) : 96) * uiScale,
+                   maxHeight: (uiScale > 1 && !row) ? 230 : nil)
             .background(open ? tint.fill : Color.appPrimaryText.opacity(0.06), in: shape)
             .background(Color.appBackground, in: shape)
             .overlay {

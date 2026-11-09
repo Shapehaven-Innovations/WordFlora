@@ -61,7 +61,17 @@ final class TendingUITests: XCTestCase {
         XCTAssertEqual(ys.count, 16 / columns, "\(context): \(16 / columns) rows, got y \(ys.sorted())")
         let width = app.windows.firstMatch.frame.width
         for t in tiles { XCTAssertLessThanOrEqual(t.frame.maxX, width + 0.5, "\(context): \(t.identifier) stays on screen") }
-        if columns == 1 { for t in tiles { XCTAssertGreaterThan(t.frame.width, width - 2 * 16 - 2, "\(context): \(t.identifier) is a full-width row") } }
+        if columns == 1 {
+            // iPad (regular width, a window of 700 pt or more): the rows fill the centred readable column, not the
+            // window (G6 iPad run, 2026-11-09), so the check there is that each row is centred and they share one width.
+            let column = width >= 700
+            let widths = Set(tiles.map { Int($0.frame.width.rounded()) })
+            if column { XCTAssertEqual(widths.count, 1, "\(context): one row width in the column, got \(widths.sorted())") }
+            for t in tiles {
+                if column { XCTAssertEqual(t.frame.midX, width / 2, accuracy: 1, "\(context): \(t.identifier) is centred in the column") }
+                else { XCTAssertGreaterThan(t.frame.width, width - 2 * 16 - 2, "\(context): \(t.identifier) is a full-width row") }
+            }
+        }
     }
 
     private var toast: XCUIElement { element("tend-toast") }

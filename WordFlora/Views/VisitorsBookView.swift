@@ -7,6 +7,7 @@ import SwiftUI
 struct VisitorsBookView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var listening = FieldNotes.Listening()
@@ -40,7 +41,7 @@ struct VisitorsBookView: View {
                         .padding(.top, 8)
                     // Four a row, three from xLarge, two at AX1 to AX3, one from AX4, so every name stays whole
                     // ("Snowflake" broke from xLarge in four columns; GridColumns, TextFitLayoutTests).
-                    let cols = GridColumns.count(.stickers, for: typeSize)
+                    let cols = GridColumns.count(.stickers, for: typeSize, regular: sizeClass == .regular)
                     Grid(horizontalSpacing: GridColumns.spacing(.stickers), verticalSpacing: 12) {
                         ForEach(Array(stride(from: 0, to: WeatherSticker.allCases.count, by: cols)), id: \.self) { start in
                             GridRow {
@@ -64,10 +65,12 @@ struct VisitorsBookView: View {
                 }
             }
             .padding(.horizontal, Space.gutter).padding(.vertical, Space.card)
+            .readableColumn()
         }
         .background(Color.appBackground.ignoresSafeArea())
         .navigationTitle(EndgameCopy.visitorsBook)
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .accessibilityIdentifier("visitorsBook")
         .overlay(alignment: .bottom) { if toastShown { toastView } }
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: stampTaps) { _, _ in app.settings.hapticsOn }

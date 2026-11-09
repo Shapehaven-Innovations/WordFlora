@@ -178,6 +178,7 @@ private struct GrandGardenPage: View {
     let next: () -> Void
     let walk: () -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.uiScale) private var uiScale
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -189,7 +190,7 @@ private struct GrandGardenPage: View {
             }
             ScrollView {
                 VStack(spacing: 14) {
-                    GardenerCrownView().frame(maxWidth: 260).padding(.top, 18)
+                    GardenerCrownView().frame(maxWidth: 260 * uiScale).padding(.top, 18)
                         .background(Circle().fill(crownGold.opacity(0.22)).blur(radius: 30).accessibilityHidden(true))
                     // A rounded box, not a capsule: at AX5 the words wrap to several lines and a capsule's round ends
                     // would cut into them.
@@ -212,7 +213,7 @@ private struct GrandGardenPage: View {
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color.appBackground, in: RoundedRectangle(cornerRadius: 18))
                     GardenHills(plants: app.plants(), compact: typeSize.isAccessibilitySize)
-                        .padding(.horizontal, -Space.gutter)
+                        .modifier(HillsEdge())
                     legend
                     Button(EndgameCopy.seeWhatsNext, action: next).buttonStyle(PrimaryButtonStyle())
                         .accessibilityIdentifier("grandGarden.next")
@@ -220,7 +221,7 @@ private struct GrandGardenPage: View {
                         .accessibilityIdentifier("grandGarden.walk")
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Space.gutter).padding(.bottom, Space.section)
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.section).readableColumn()
             }
         }
     }
@@ -286,11 +287,12 @@ private struct WhatGrowsNextPage: View {
     var titleFocus: AccessibilityFocusState<Bool>.Binding
     let done: () -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.uiScale) private var uiScale
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                GardenerCrownView(gold: app.crown == .gold).frame(maxWidth: 160).padding(.top, 20)
+                GardenerCrownView(gold: app.crown == .gold).frame(maxWidth: 160 * uiScale).padding(.top, 20)
                 Text(EndgameCopy.whatGrowsNext).font(Theme.font(.largeTitle, weight: .heavy)).foregroundStyle(Color.appPrimaryText)
                     .multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).accessibilityFocused(titleFocus)
                     .accessibilityIdentifier("whatsNext.title")
@@ -312,7 +314,7 @@ private struct WhatGrowsNextPage: View {
                 Button(EndgameCopy.backToGarden, action: done).buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("whatsNext.done")
             }
-            .padding(.horizontal, Space.gutter).padding(.bottom, Space.section)
+            .padding(.horizontal, Space.gutter).padding(.bottom, Space.section).readableColumn()
         }
         .background(Color.appBackground.ignoresSafeArea())
     }
@@ -414,6 +416,7 @@ private struct GoldCrownPage: View {
     let reduceMotion: Bool
     var titleFocus: AccessibilityFocusState<Bool>.Binding
     let done: () -> Void
+    @Environment(\.uiScale) private var uiScale
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -425,7 +428,7 @@ private struct GoldCrownPage: View {
             }
             ScrollView {
                 VStack(spacing: 16) {
-                    GardenerCrownView(gold: true).frame(maxWidth: 280).padding(.top, 40)
+                    GardenerCrownView(gold: true).frame(maxWidth: 280 * uiScale).padding(.top, 40)
                         .background(Circle().fill(crownGold.opacity(0.3)).blur(radius: 30).accessibilityHidden(true))
                     VStack(spacing: 10) {
                         Text(EndgameCopy.goldCrownTitle).font(Theme.font(.largeTitle, weight: .heavy)).foregroundStyle(Color.appPrimaryText)
@@ -437,10 +440,10 @@ private struct GoldCrownPage: View {
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color.appBackground, in: RoundedRectangle(cornerRadius: 18))
-                    GardenHills(plants: app.plants(), compact: true).padding(.horizontal, -Space.gutter)
+                    GardenHills(plants: app.plants(), compact: true).modifier(HillsEdge())
                     Button(EndgameCopy.lovely, action: done).buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("goldCrown.done")
                 }
-                .padding(.horizontal, Space.gutter).padding(.bottom, Space.section)
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.section).readableColumn()
             }
         }
     }
@@ -546,6 +549,19 @@ struct EndgameBadgesHeader: View {
         }
         .fullScreenCover(isPresented: $replay) {
             EndgameCeremonyView(ceremony: .grandGarden, replay: true) { _ in replay = false }.environment(app)
+        }
+    }
+}
+
+/// The hills run edge to edge on a phone. On iPad (regular width, inside the readable column) they would stop short of
+/// the screen's edges as a hard-edged band, so there they sit in the column as a rounded card instead.
+private struct HillsEdge: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    func body(content: Content) -> some View {
+        if sizeClass == .regular {
+            content.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        } else {
+            content.padding(.horizontal, -Space.gutter)
         }
     }
 }

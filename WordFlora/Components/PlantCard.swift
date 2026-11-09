@@ -11,6 +11,10 @@ struct PlantCard: View {
     var standalone = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// iPad (regular width): larger plant art (`IPadScale`); 1 on iPhone.
+    @Environment(\.uiScale) private var uiScale
+    /// The Frost & Lantern scene is behind this card (Home, Garden).
+    @Environment(\.winterSceneOn) private var sceneOn
 
     private var earned: Bool { plant.earnedCount > 0 }
 
@@ -31,7 +35,7 @@ struct PlantCard: View {
             ZStack(alignment: .topTrailing) {
                 Image(plant.imageName)
                     .resizable().scaledToFit()
-                    .frame(height: compact ? 64 : 92)
+                    .frame(height: (compact ? 64 : 92) * uiScale)
                     .saturation(earned ? 1 : 0)
                     .brightness(earned ? 0 : -0.55)
                     .opacity(earned ? 1 : 0.55)
@@ -53,6 +57,7 @@ struct PlantCard: View {
                 // columns and, at AX5, in one (TextFitLayoutTests).
                 Text(plant.botanicalName).font(Theme.font(Self.botanicalStyle(typeSize))).italic()
                     .foregroundStyle(Color.secondaryText).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
             }
             if plant.earnedCount > 1 {
                 Label("×\(plant.earnedCount)", systemImage: "leaf.fill").font(Theme.font(.caption, weight: .bold)).foregroundStyle(Color.successText)
@@ -60,7 +65,8 @@ struct PlantCard: View {
         }
         .padding(compact ? Space.s : Space.m)
         .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
-        .background(Color.appSurface, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+        // Over the Frost & Lantern scene the card is a tad see-through (owner): a plain colour (`FrostLanternScene.cardOpacity`), no blur.
+        .background(Color.appSurface.opacity(sceneOn ? FrostLanternScene.cardOpacity : 1), in: RoundedRectangle(cornerRadius: Theme.cardRadius))
         .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(earned ? Color.appAccent.opacity(0.45) : Color.appPrimaryText.opacity(0.08)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fadedBloom ? PruningProCopy.plantLabel(Self.label(name: plant.name, botanicalName: plant.botanicalName, level: plant.level, earned: earned))

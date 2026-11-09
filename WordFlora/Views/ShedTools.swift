@@ -51,15 +51,30 @@ struct ShedHeader: View {
     let points: Int
     let quiet: Bool
     let play: () -> Void
+    /// iPad landscape: the scene's greatest height (a share of the screen), so the tools are not pushed below the fold;
+    /// the art fills that band and its top and bottom are trimmed. nil (iPhone, iPad portrait): the whole scene, as before.
+    var sceneCap: CGFloat? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .callout) private var stickerSize: CGFloat = 22
+
+    /// The scene art's width to height (shedscene.svg, 353 x 150).
+    static let sceneAspect: CGFloat = 353.0 / 150.0
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         VStack(spacing: 0) {
-            Image(quiet ? "ShedSceneQuiet" : "ShedScene").resizable().scaledToFit()
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(ShedCopy.sceneLabel)
+            if let cap = sceneCap {
+                Color.clear.frame(maxWidth: .infinity).frame(height: cap)
+                    .overlay { Image(quiet ? "ShedSceneQuiet" : "ShedScene").resizable().scaledToFill() }
+                    .clipped()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(ShedCopy.sceneLabel)
+                    .accessibilityAddTraits(.isImage)
+            } else {
+                Image(quiet ? "ShedSceneQuiet" : "ShedScene").resizable().scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(ShedCopy.sceneLabel)
+            }
             bar
                 .overlay(alignment: .top) { Rectangle().fill(Color.accentText.opacity(0.25)).frame(height: 1) }
         }
@@ -120,6 +135,7 @@ struct ToolTile: View {
     let quiet: Bool
     let open: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .body) private var artW: CGFloat = 58
     @ScaledMetric(relativeTo: .body) private var circle: CGFloat = 66
@@ -139,7 +155,12 @@ struct ToolTile: View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         Button(action: open) {
             Group {
-                if typeSize.isAccessibilitySize {
+                if sizeClass == .regular {
+                    // iPad: a wide card, the art on the left and the words beside it (owner: wider, not longer).
+                    HStack(alignment: .center, spacing: 16) { art; text(alignment: .leading, wide: true) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                } else if typeSize.isAccessibilitySize {
                     // Text under the art, across the whole tile: beside the art (which grows with the text) the
                     // names had a third of the width and broke mid-word ("Shear / s", "Mis- / ter").
                     VStack(alignment: .leading, spacing: 8) { art; text(alignment: .leading) }
@@ -190,11 +211,12 @@ struct ToolTile: View {
         .accessibilityHidden(true)
     }
 
-    private func text(alignment: HorizontalAlignment) -> some View {
+    /// `wide`: the iPad card, with the words one size up (the description reads as body text on a 13-inch screen).
+    private func text(alignment: HorizontalAlignment, wide: Bool = false) -> some View {
         VStack(alignment: alignment, spacing: 4) {
-            Text(ShedCopy.name(tool)).font(Theme.font(.headline, weight: .heavy)).foregroundStyle(Color.appPrimaryText)
+            Text(ShedCopy.name(tool)).font(Theme.font(wide ? .title3 : .headline, weight: .heavy)).foregroundStyle(Color.appPrimaryText)
             if owned && !quiet { TierPips(tier: tier, tint: tint.icon) }
-            Text(line).font(Theme.font(.footnote, weight: .bold))
+            Text(line).font(Theme.font(wide ? .callout : .footnote, weight: .bold))
                 .foregroundStyle(owned ? Color.appPrimaryText : Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             if ready {

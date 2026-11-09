@@ -45,6 +45,7 @@ private struct IntroView: View {
 
 private struct AgeQuestionView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.uiScale) private var uiScale
     @State private var offerQuiet = false
 
     var body: some View {
@@ -66,7 +67,7 @@ private struct AgeQuestionView: View {
     private var question: some View {
         ScrollView {
             VStack(spacing: Space.section) {
-                FlowerView(petals: 8).frame(height: 140)
+                FlowerView(petals: 8).frame(height: 140 * uiScale)
                 Text("How old are you?").font(Theme.font(.largeTitle, weight: .bold)).foregroundStyle(Color.appPrimaryText)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 Text("This helps us set up the right experience. You can still play whichever way you like.")
@@ -77,7 +78,7 @@ private struct AgeQuestionView: View {
                     ageButton("18 or older", .eighteenPlus)
                 }
             }
-            .padding(.horizontal, Space.gutter).padding(.vertical, Space.section).frame(maxWidth: .infinity)
+            .padding(.horizontal, Space.gutter).padding(.vertical, Space.section).frame(maxWidth: .infinity).readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -142,7 +143,7 @@ struct QuietGardenOfferView: View {
                     .accessibilityIdentifier("quietOffer.note")
             }
             .padding(.horizontal, Space.gutter).padding(.bottom, Space.section)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity).readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -263,7 +264,7 @@ private struct FirstGardenTipView: View {
                 }
             }
             .padding(24)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity).readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
         .overlay(alignment: .bottom) { toastView }

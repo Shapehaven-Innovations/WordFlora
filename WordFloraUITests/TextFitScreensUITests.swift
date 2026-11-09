@@ -260,6 +260,9 @@ final class TextFitScreensUITests: XCTestCase {
     // MARK: Grids
 
     func testGardenAndBadges() {
+        // Three launches, two of them with the full audit three times over on grids of 50 and 37 cards: on an iPad
+        // simulator on a busy Mac the dark pass alone ran past the suite's 400 s (G6 iPad check, 2026-11-09).
+        executionTimeAllowance = 900
         for size in [Self.xxxl, Self.ax5] {
             for dark in size == Self.ax5 ? [false, true] : [false] {
                 launch(["-uitest-allfound", "-uitest-everything"], size: size, dark: dark)

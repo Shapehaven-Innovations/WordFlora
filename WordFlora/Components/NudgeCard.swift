@@ -20,6 +20,7 @@ struct NudgeCard: View {
                     card
                         .background(Color.appBackground, in: shape).clipShape(shape)
                         .padding(Space.section)
+                        .readableColumn(Space.readableCard)                // iPad: a card, not a band across the screen
                         .frame(maxWidth: .infinity, minHeight: geo.size.height)
                 }
                 .scrollBounceBehavior(.basedOnSize)

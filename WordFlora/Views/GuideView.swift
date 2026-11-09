@@ -114,6 +114,7 @@ struct GuideView: View {
             }
         }
         .padding(.horizontal, Space.gutter).padding(.top, 0).padding(.bottom, Space.s)
+        .readableColumn()                                   // iPad: Back and Next under the page's column
     }
 
     private var backButton: some View {
@@ -279,7 +280,7 @@ private struct GuidePageView: View {
                     .frame(maxWidth: .infinity, alignment: large ? .leading : .center)
                     .padding(.top, large ? Space.card : Space.section).padding(.horizontal, large ? 4 : 8)
                 }
-                .padding(.horizontal, Space.gutter).padding(.top, Space.xs).padding(.bottom, Space.section)
+                .padding(.horizontal, Space.gutter).padding(.top, Space.xs).padding(.bottom, Space.section).readableColumn()
                 // The picture and its words sit in the middle of the free space, not pinned to the top over a gap.
                 .frame(minHeight: geo.size.height)
             }

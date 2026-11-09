@@ -158,8 +158,10 @@ struct SettingsView: View {
             GuideView(mode: .replay) { showGuide = false }
                 .environment(app)
         }
+        .readableFormMargins()
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .sheet(item: $seasonsGate) { challenge in
             ParentalGateSheet(challenge: challenge, onPass: { seasonsGate = nil; router.go(.seasons) }, onCancel: { seasonsGate = nil })
         }

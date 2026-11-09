@@ -2,8 +2,12 @@ import SwiftUI
 
 struct BadgesView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.uiScale) private var uiScale
     @State private var open: BadgeDef?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// iPad: the column's width, for one more card a row when there is room (`Space.wideColumn`).
+    @State private var columnWidth: CGFloat = 0
 
     private static let catalog: [BadgeDef] = (try? BadgeCatalog.load()) ?? []
     /// Lantern Keeper (Frost & Lantern) shows while its pack is live or once earned.
@@ -24,9 +28,9 @@ struct BadgesView: View {
         ScrollView {
             // A Grid (not a lazy grid), so the cards in a row share the row's height and line up. Two columns, one at
             // the accessibility sizes so every badge name keeps whole words (GridColumns).
-            let columns = GridColumns.count(.badges, for: typeSize)
+            let columns = GridColumns.count(.badges, for: typeSize, regular: sizeClass == .regular, width: columnWidth)
             Grid(horizontalSpacing: GridColumns.spacing(.badges), verticalSpacing: Space.m) {
-                ForEach(Array(GridColumns.rows(all, .badges, for: typeSize).enumerated()), id: \.offset) { _, row in
+                ForEach(Array(GridColumns.rows(all, .badges, for: typeSize, regular: sizeClass == .regular, width: columnWidth).enumerated()), id: \.offset) { _, row in
                     GridRow {
                         ForEach(row, id: \.id) { card($0) }
                         ForEach(0..<(columns - row.count), id: \.self) { _ in Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
@@ -34,12 +38,15 @@ struct BadgesView: View {
                 }
             }
             .padding(.horizontal, Space.gutter).padding(.vertical, Space.card)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if sizeClass == .regular { columnWidth = $0 } }
+            .readableColumn(Space.readableWide)
             // The bloom rank and the Grand Garden replay sit under the badges, so the badge grid keeps its place.
-            EndgameBadgesHeader().padding(.horizontal, Space.gutter).padding(.bottom, Space.section)
+            EndgameBadgesHeader().padding(.horizontal, Space.gutter).padding(.bottom, Space.section).readableColumn(Space.readableWide)
         }
         .background(Color.appBackground.ignoresSafeArea())
         .navigationTitle("Badges")
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .onAppear { app.refreshBadgeFacts() }        // quiet catch-up, so the page matches the garden
         .sheet(item: $open) { def in BadgeDetailView(def: def, tier: max(1, app.badges.tier(of: def.id))).environment(app) }
     }
@@ -72,13 +79,18 @@ struct BadgesView: View {
         let progress = counter.map { app.badges.progress(of: $0) } ?? 0
         let nextThreshold = tier < 3 ? def.thresholds[tier] : def.thresholds[2]
         return VStack(spacing: 8) {
-            BadgeArtView(badgeId: def.id, tier: max(1, tier)).frame(height: 84)
+            BadgeArtView(badgeId: def.id, tier: max(1, tier)).frame(height: 84 * uiScale)
                 .saturation(tier > 0 ? 1 : 0).opacity(tier > 0 ? 1 : 0.35).accessibilityHidden(true)
+            // Each line spans the card: on a wide iPad card a one-line label sized to its own width was read by the
+            // AX5 audit as Dynamic Type "partially unsupported" (the Plus page's tick rows had the same finding).
             Text(def.title ?? def.id).font(Theme.font(.subheadline, weight: .bold)).foregroundStyle(Color.appPrimaryText).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             Text(def.blurb ?? "").font(Theme.font(.caption)).foregroundStyle(Color.secondaryText).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             if !app.settings.quietGarden {
                 ProgressView(value: Double(min(progress, nextThreshold)), total: Double(nextThreshold)).tint(Color.successText)
                 Text(tier == 3 ? "Gold!" : "\(min(progress, nextThreshold)) of \(nextThreshold)").font(Theme.font(.caption, weight: .semibold)).foregroundStyle(Color.secondaryText)
+                    .frame(maxWidth: .infinity)
             }
         }
         .padding(Space.m).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

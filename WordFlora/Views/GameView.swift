@@ -33,6 +33,8 @@ struct GameView: View {
     @State private var goAdFreeOnCard = false
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// iPad (regular width): the round keeps a column a little wider than a large iPhone, with a larger flower.
+    @Environment(\.horizontalSizeClass) private var sizeClass
     private var reduceMotion: Bool { systemReduceMotion || app.settings.reduceMotionOverride }
     /// UI tests open the break card straight away (`-uitest-break-card`) instead of after 20 minutes.
     private static let uiTestBreakCard = ProcessInfo.processInfo.arguments.contains("-uitest-break-card")
@@ -57,37 +59,55 @@ struct GameView: View {
     @State private var helpWidth: CGFloat = Theme.minTap
     private var correctCount: Int { vm.guessedLetters.filter { vm.currentWord.contains($0) }.count }
 
+    // Still behind the modal cards: a sway that never ends kept the app from going idle
+    // while a card sat open, and the accessibility audit then measured the card's text mid-layout.
+    private var flowerStage: some View {
+        FlowerView(petals: vm.petalsRemaining, resting: vm.phase == .restingOffer || vm.phase == .rested, sway: !cardIsModal,
+                   bloomRing: vm.speedRing?.fill)
+            // iPad: the flower may grow to 560 pt, so the centred flower-clue-tiles group uses the room above the
+            // keyboard on a 13-inch portrait screen instead of leaving bands above and below it. iPhone: 236, unchanged.
+            .frame(minHeight: flowerMinHeight, maxHeight: sizeClass == .regular ? 560 : 236)
+            .layoutPriority(1)
+            .overlay(alignment: .bottom) { if showTakeYourTime { takeYourTime.transition(.opacity) } }
+            .animation(.easeInOut(duration: 0.6), value: vm.speedRing?.outcome)
+    }
+
+    private var clueAndTiles: some View {
+        VStack(spacing: 10) {
+            hintCard
+            WordTilesView(word: vm.currentWord, guessed: vm.guessedLetters, revealAll: vm.phase == .rested, pop: tilePop)
+            if tutorial && vm.guessedLetters.isEmpty {
+                Text("Tap a letter to guess").font(Theme.font(.callout, weight: .semibold)).foregroundStyle(Color.successText)
+                    .symbolEffect(.pulse)
+            }
+        }
+        // The clue and tiles sit on the 16 pt gutter like every other screen; only the keyboard keeps 12.
+        .padding(.horizontal, Space.gutter - 12)
+        .modifier(BehindModalCard(active: cardIsModal))
+    }
+
     var body: some View {
         ZStack {
             Color.appBackground.ignoresSafeArea()
             VStack(spacing: 10) {
                 topBar.modifier(BehindModalCard(active: cardIsModal, minHeight: Theme.minTap))
-                Spacer(minLength: 0).frame(maxHeight: Space.section)
-                // Still behind the modal cards: a sway that never ends kept the app from going idle
-                // while a card sat open, and the accessibility audit then measured the card's text mid-layout.
-                FlowerView(petals: vm.petalsRemaining, resting: vm.phase == .restingOffer || vm.phase == .rested, sway: !cardIsModal,
-                           bloomRing: vm.speedRing?.fill)
-                    .frame(minHeight: flowerMinHeight, maxHeight: 236)
-                    .layoutPriority(1)
-                    .overlay(alignment: .bottom) { if showTakeYourTime { takeYourTime.transition(.opacity) } }
-                    .animation(.easeInOut(duration: 0.6), value: vm.speedRing?.outcome)
-                VStack(spacing: 10) {
-                    hintCard
-                    WordTilesView(word: vm.currentWord, guessed: vm.guessedLetters, revealAll: vm.phase == .rested, pop: tilePop)
-                    if tutorial && vm.guessedLetters.isEmpty {
-                        Text("Tap a letter to guess").font(Theme.font(.callout, weight: .semibold)).foregroundStyle(Color.successText)
-                            .symbolEffect(.pulse)
-                    }
+                if sizeClass == .regular {
+                    // iPad (regular width): the flower, clue and tiles sit centred in the room above the keyboard,
+                    // instead of leaving one tall gap under the tiles.
+                    VStack(spacing: 10) { flowerStage; clueAndTiles }
+                        .frame(maxHeight: .infinity)
+                } else {
+                    Spacer(minLength: 0).frame(maxHeight: Space.section)
+                    flowerStage
+                    clueAndTiles
+                    Spacer(minLength: Space.s)
                 }
-                // The clue and tiles sit on the 16 pt gutter like every other screen; only the keyboard keeps 12.
-                .padding(.horizontal, Space.gutter - 12)
-                .modifier(BehindModalCard(active: cardIsModal))
-                Spacer(minLength: Space.s)
                 KeyboardView(state: { vm.keyState(for: $0) }, onTap: tap, enabled: vm.phase == .playing)
                     .padding(.bottom, 8)
                     .modifier(BehindModalCard(active: cardIsModal))
             }
             .padding(.horizontal, 12)
+            .readableColumn(Space.readableGame)
             // The resting and break cards are modal: the dimmed round behind them is hidden from VoiceOver.
             .accessibilityHidden(cardIsModal || app.shownBadge != nil)
             .focusable()
@@ -559,6 +579,7 @@ struct GameView: View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         let card = content().padding(padding).background(Color.appBackground, in: shape).clipShape(shape)
             .padding(Self.cardMargin(dynamicTypeSize))
+            .readableColumn(Space.readableCard)                            // iPad: a card, not a band across the screen
         return ZStack {
             if dim { Color.black.opacity(0.45).ignoresSafeArea() }
             if centered {

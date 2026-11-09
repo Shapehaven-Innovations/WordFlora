@@ -32,6 +32,7 @@ struct LevelMapView: View {
                     end
                         .padding(.top, Space.section).padding(.bottom, 120)
                 }
+                .readableColumn()
             }
             .onAppear {
                 let target = stops.first(where: \.isCurrent)?.level ?? 1

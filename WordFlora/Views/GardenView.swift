@@ -5,6 +5,9 @@ struct GardenView: View {
     @Environment(AppModel.self) private var app
     @Environment(GameRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// iPad: the column's width, for one more card a row when there is room (`Space.wideColumn`).
+    @State private var columnWidth: CGFloat = 0
     @Query(sort: [SortDescriptor(\PlantCollectible.level), SortDescriptor(\PlantCollectible.name)]) private var rows: [PlantCollectible]
     /// The 50 ladder plants; the glasshouse plants (Frost & Lantern) have their own shelf below the levels.
     private var plants: [PlantCollectible] { GlasshouseCatalog.ladder(rows, id: \.plantId) }
@@ -29,9 +32,9 @@ struct GardenView: View {
                                 .sceneScrim()
                             // A Grid (not a lazy grid), so the cards in a row share the row's height. Two columns,
                             // one at the accessibility sizes so every name keeps whole words (GridColumns).
-                            let columns = GridColumns.count(.garden, for: typeSize)
+                            let columns = GridColumns.count(.garden, for: typeSize, regular: sizeClass == .regular, width: columnWidth)
                             Grid(horizontalSpacing: GridColumns.spacing(.garden), verticalSpacing: Space.m) {
-                                ForEach(Array(GridColumns.rows(inLevel, .garden, for: typeSize).enumerated()), id: \.offset) { _, row in
+                                ForEach(Array(GridColumns.rows(inLevel, .garden, for: typeSize, regular: sizeClass == .regular, width: columnWidth).enumerated()), id: \.offset) { _, row in
                                     GridRow {
                                         ForEach(row) { tile($0) }
                                         ForEach(0..<(columns - row.count), id: \.self) { _ in Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
@@ -44,6 +47,8 @@ struct GardenView: View {
                 GlasshouseSection(rows: app.glasshouseRows(from: rows)) { router.go(.plant($0)) }
             }
             .padding(.horizontal, Space.gutter).padding(.vertical, Space.card)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if sizeClass == .regular { columnWidth = $0 } }
+            .readableColumn(Space.readableWide)
         }
         .frostLanternBackground(app.showsWinterScene)
         .safeAreaInset(edge: .bottom) { GardenBannerSlot(height: $bannerHeight) }     // G4b: collapsible first, then plain
@@ -51,6 +56,7 @@ struct GardenView: View {
         .onAppear { app.markWeatherSeen(); app.syncGlasshouse() }      // witnessed first: opening the garden on a weather day starts its look
         .navigationTitle("My Garden")
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .rewardToast($toast)
     }
 

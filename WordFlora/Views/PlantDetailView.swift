@@ -16,6 +16,8 @@ struct PlantDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    /// iPad (regular width): a larger plant on the stage; the words and tend buttons keep a readable column.
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// The Life panel starts closed and opens itself on a visit where the weather slot, hearts or seed state changed
     /// since the last visit (`AppModel.lifePanelVisit`). The player's own open/close lasts for the visit.
     @State private var panelHidden = true
@@ -69,6 +71,7 @@ struct PlantDetailView: View {
         .background(Color.appBackground.ignoresSafeArea())
         .navigationTitle(plant.map(displayName) ?? "Plant")
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .onAppear {
             // Mist Maker's tip, once: the first visit on which the Mist button shows.
             if app.showsMist && !app.settings.mistTipShown { showMistTip = true; app.settings.mistTipShown = true }
@@ -140,14 +143,19 @@ struct PlantDetailView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 16) {
+                    let wide = sizeClass == .regular
                     ZStack(alignment: .topLeading) {
-                        stage(plant, snap, wx, plantSize: 220, plantTop: 92, cloudTop: 4)
+                        // The stage's floor and weather run the full width; the Life panel keeps the column's edge.
+                        stage(plant, snap, wx, plantSize: wide ? 380 : 220, plantTop: wide ? 120 : 92, cloudTop: 4)
                         panel(snap)
+                            .frame(maxWidth: wide ? Space.readableWidth : nil, alignment: .leading)
+                            .frame(maxWidth: wide ? .infinity : nil)
                     }
                     VStack(spacing: 16) {
                         below(plant, snap)
                     }
                     .padding(.horizontal, Space.gutter)
+                    .readableColumn()
                 }
                 .padding(.bottom, 20)
             }
@@ -167,6 +175,7 @@ struct PlantDetailView: View {
                     below(plant, snap)
                 }
                 .padding(.horizontal, Space.gutter).padding(.top, 8).padding(.bottom, 20)
+                .readableColumn()
             }
             .background(LifePalette.glass, in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30))
             .overlay(UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30).stroke(LifePalette.line))
@@ -582,7 +591,7 @@ struct PlantDetailView: View {
                 Color.clear.frame(height: 1).accessibilityHidden(true)
             } else {
                 let kinds = tendKinds
-                let columns = TendRowLayout.columns(buttons: kinds.count, typeSize: typeSize)
+                let columns = TendRowLayout.columns(buttons: kinds.count, typeSize: typeSize, regular: sizeClass == .regular)
                 let gap = TendRowLayout.spacing(columns: columns)
                 if columns >= kinds.count {
                     HStack(spacing: gap) { ForEach(kinds, id: \.self) { tendButton($0, plant) } }
@@ -601,6 +610,7 @@ struct PlantDetailView: View {
             }
         }
         .padding(.horizontal, Space.gutter).padding(.top, 10).padding(.bottom, 6)
+        .readableColumn()
         .background(Color.appBackground.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(LifePalette.line).frame(height: 1) }
         .overlay(alignment: .top) {

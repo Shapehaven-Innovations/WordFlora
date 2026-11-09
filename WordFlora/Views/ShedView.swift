@@ -9,6 +9,20 @@ struct ShedView: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var selected: ShedToolPick?
     @State private var justUpgraded: (tool: ToolID, tier: Int)?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// iPad: the column's width, for three tool cards a row when there is room.
+    @State private var columnWidth: CGFloat = 0
+    /// iPad: the scroll area's height, for the scene's cap in landscape.
+    @State private var viewHeight: CGFloat = 0
+
+    /// iPad landscape (owner review M3): the scene takes at most 42 % of the screen's height, so the tools show; only when
+    /// the whole scene would be taller than that. nil otherwise (iPhone and iPad portrait unchanged).
+    private var sceneCap: CGFloat? {
+        guard sizeClass == .regular, viewHeight > 0, columnWidth > 0 else { return nil }
+        let natural = (columnWidth - 2 * Space.gutter) / ShedHeader.sceneAspect
+        let cap = viewHeight * 0.42
+        return natural > cap ? cap : nil
+    }
 
     private var reduceMotion: Bool { systemReduceMotion || app.settings.reduceMotionOverride }
 
@@ -16,10 +30,13 @@ struct ShedView: View {
         let inv = app.inventory
         let points = app.profile?.shedPoints ?? 0
         let quiet = !ShedPolicy.showsUpgrades(quietGarden: app.settings.quietGarden)
-        let columns = typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 10), GridItem(.flexible())]
+        // iPad (regular width): wide cards, two to a row, three when the column is wide (13-inch landscape).
+        let columns = sizeClass == .regular
+            ? Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : (columnWidth >= Space.wideColumn ? 3 : 2))
+            : typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 10), GridItem(.flexible())]
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ShedHeader(points: points, quiet: quiet) { router.go(.butterfly) }
+                ShedHeader(points: points, quiet: quiet, sceneCap: sceneCap) { router.go(.butterfly) }
                 if app.showsWeatherHelpers { ShedWeatherSection().padding(.top, 6) }
                 sectionHeader(ShedCopy.toolsTitle, ShedCopy.toolsSubtitle).padding(.top, 6)
                 LazyVGrid(columns: columns, spacing: 10) {
@@ -39,10 +56,14 @@ struct ShedView: View {
                 ShedSponsoredSection()             // G4b: 13 and up without Plus only; nothing at all otherwise
             }
             .padding(.horizontal, Space.gutter).padding(.top, Space.xs).padding(.bottom, 40)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if sizeClass == .regular { columnWidth = $0 } }
+            .readableColumn(Space.readableWide)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if sizeClass == .regular { viewHeight = $0 } }
         .background(Color.appBackground.ignoresSafeArea())
         .navigationTitle("Garden Shed")
         .navigationBarTitleDisplayMode(.inline)
+        .iPadBarBackground()
         .sheet(item: $selected) { pick in
             ToolSheet(tool: pick.tool) { tool, tier in justUpgraded = (tool, tier) }.environment(app)
         }

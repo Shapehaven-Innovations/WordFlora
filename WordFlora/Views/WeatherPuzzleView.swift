@@ -114,7 +114,7 @@ struct WeatherPuzzleSheet: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("weatherPuzzle.skip")
             }
-            .padding(.horizontal, 20).padding(.vertical, 16)
+            .padding(.horizontal, 20).padding(.vertical, 16).readableColumn()
         }
         .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { titleFocus = true } }
     }
@@ -196,7 +196,7 @@ struct WeatherPuzzleSheet: View {
                 }
                 .padding(20)
                 .background(Color.appBackground, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .padding(24)
+                .padding(24).readableColumn(Space.readableCard)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -267,7 +267,7 @@ struct WeatherPuzzleSheet: View {
                 }
                 Button(WeatherPuzzleCopy.done, action: close).buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("weatherPuzzle.done")
             }
-            .padding(.horizontal, Space.gutter).padding(.bottom, Space.section)
+            .padding(.horizontal, Space.gutter).padding(.bottom, Space.section).readableColumn()
         }
     }
 
@@ -373,7 +373,7 @@ struct WeatherPuzzleBoardView: View {
                     pictureClueRung
                 }
             }
-            .padding(.horizontal, 20).padding(.vertical, 16)
+            .padding(.horizontal, 20).padding(.vertical, 16).readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
         .onReceive(clock) { now = $0 }

@@ -29,9 +29,15 @@ final class GuideUITests: XCTestCase {
     private func openGuide(_ extra: [String] = [], age: String = "18 or older") {
         app.launchArguments = ["-uitest", "-uitest-word=SEED"] + extra
         app.launch()
-        XCTAssertTrue(app.buttons[age].waitForExistence(timeout: 12))                  // after the petal intro
-        app.buttons[age].tap()
-        XCTAssertTrue(next.waitForExistence(timeout: 5), "the guide follows the age question")
+        let button = app.buttons[age]
+        XCTAssertTrue(button.waitForExistence(timeout: 12))                            // after the petal intro
+        // The button exists before the question has faded in; on iPad (regular width, 1.35x layout) a tap during the
+        // cross-fade was dropped under load, so wait until it is hittable, as QuietGardenOfferUITests.openOffer does.
+        // The first-tap-during-the-fade behaviour has its own tests (testTheFirstAgeTapCounts...).
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: button)
+        waitForExpectations(timeout: 6)
+        button.tap()
+        XCTAssertTrue(next.waitForExistence(timeout: 8), "the guide follows the age question")
         XCTAssertEqual(pageValue, "Page 1 of 8")
     }
 

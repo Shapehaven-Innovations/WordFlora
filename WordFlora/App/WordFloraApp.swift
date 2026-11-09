@@ -292,6 +292,7 @@ struct WordFloraApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .iPadScaleRoot()                // iPad (regular width): the same app about 1.35 x larger (IPadScale)
                 .environment(app)
                 .environment(router)
                 .modelContainer(app.container)

@@ -87,6 +87,7 @@ struct AppOpenCueView: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("appOpenCue.skip")
         .padding(.horizontal, Space.gutter).padding(.top, Space.m).padding(.bottom, Space.s)
+        .readableColumn(Space.readableCard)                                // iPad: a button, not a bar across the screen
         .frame(maxWidth: .infinity)
         .background(Color.appBackground)
     }

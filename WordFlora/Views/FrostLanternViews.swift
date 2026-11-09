@@ -3,7 +3,7 @@ import SwiftUI
 // Frost & Lantern's full pack on screen (G5): the snowy lantern scene behind Home and Garden, the scrim that keeps
 // text readable over it, the glasshouse plants in My Garden, the winter friends in the album and the pack's contents
 // on the Seasons page. The art doc's rules: decorative art is hidden from VoiceOver, text over the scene sits on a
-// card or on `appBackground` at 60 % (never on the bare dark snow bank), and the scene is never darkened.
+// card or on the `appBackground` scrim (never on the bare dark snow bank), and the scene is never darkened.
 
 private struct WinterSceneOnKey: EnvironmentKey { static let defaultValue = false }
 
@@ -21,7 +21,8 @@ extension View {
         modifier(FrostLanternBackground(on: on))
     }
 
-    /// Text that sits straight on the screen (not on a card): over the scene it gets the 60 % `appBackground` scrim
+    /// Text that sits straight on the screen (not on a card): over the scene it gets the `appBackground` scrim
+    /// (`FrostLanternScene.scrimOpacity`)
     /// with the card's corners. Off the scene nothing changes.
     func sceneScrim() -> some View { modifier(SceneScrim()) }
 }
@@ -34,6 +35,22 @@ private struct FrostLanternBackground: ViewModifier {
             .background {
                 if on { WinterSceneBackdrop().ignoresSafeArea().accessibilityHidden(true) } else { Color.appBackground.ignoresSafeArea() }
             }
+            .modifier(SceneBar(on: on))
+    }
+}
+
+/// Over the scene, a solid navigation bar in the page colour (owner's report: scrolled cards showed ghosted through
+/// the glass bar over the scene art). Off the scene the system bar is unchanged.
+private struct SceneBar: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .toolbarBackground(Color.appBackground, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+        } else {
+            content
+        }
     }
 }
 
@@ -96,21 +113,28 @@ struct GlasshouseSection: View {
     let rows: [PlantCollectible]
     let open: (String) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(FrostLanternCopy.glasshouseTitle).font(Theme.font(.headline)).foregroundStyle(Color.appPrimaryText)
+                    Text(FrostLanternCopy.glasshouseTitle).font(Theme.font(.title3, weight: .heavy)).foregroundStyle(Color.appPrimaryText)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(FrostLanternCopy.glasshouseLine).font(Theme.font(.subheadline)).foregroundStyle(Color.appPrimaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .sceneScrim()
-                let columns = GridColumns.count(.garden, for: typeSize)
+                // A section header on a solid card (owner's report: over the scene the scrimmed header barely showed): opaque
+                // card colour with the accent edge and a larger, heavier title, so it reads at full contrast over the
+                // fence and lanterns while the plant cards below stay a tad see-through.
+                .padding(Space.card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.appSurface, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+                .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(Color.appAccent.opacity(0.6), lineWidth: 1.5))
+                let columns = GridColumns.count(.garden, for: typeSize, regular: sizeClass == .regular)
                 Grid(horizontalSpacing: GridColumns.spacing(.garden), verticalSpacing: Space.m) {
-                    ForEach(Array(GridColumns.rows(rows, .garden, for: typeSize).enumerated()), id: \.offset) { _, row in
+                    ForEach(Array(GridColumns.rows(rows, .garden, for: typeSize, regular: sizeClass == .regular).enumerated()), id: \.offset) { _, row in
                         GridRow {
                             ForEach(row) { plant in
                                 Button { open(plant.plantId) } label: { PlantCard(plant: plant, fillsHeight: true) }
@@ -160,7 +184,7 @@ struct SeasonFriendsSection: View {
                     ForEach(rows, id: \.friendIds) { row in
                         HStack(spacing: 12) {
                             ForEach(row, id: \.id) { card($0) }
-                            if row.count < columns { Color.clear.frame(maxWidth: .infinity) }
+                            ForEach(0..<(columns - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }

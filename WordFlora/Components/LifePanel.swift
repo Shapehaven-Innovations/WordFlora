@@ -248,8 +248,11 @@ enum TendKind: String, CaseIterable, Equatable {
 /// - accessibility sizes: one full-width tile per button (icon beside the words), in the page's scroll content.
 /// (Lead ruling 2026-11-07, docs/pm/toolbar-fit-review.md.)
 enum TendRowLayout {
-    static func columns(buttons: Int, typeSize: DynamicTypeSize) -> Int {
+    /// `regular`: an iPad window, where the row sits in the 960 pt column: up to four buttons in one row (each at least
+    /// 156 pt wide on a mini, wider than the 118 pt iPhone tile at xxxLarge); five or six keep rows of three.
+    static func columns(buttons: Int, typeSize: DynamicTypeSize, regular: Bool = false) -> Int {
         if typeSize.isAccessibilitySize { return 1 }
+        if regular && buttons <= 4 { return buttons }
         switch buttons {
         case 5...: return 3
         case 4: return typeSize > .large ? 2 : 4

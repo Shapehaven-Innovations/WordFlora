@@ -75,8 +75,14 @@ enum FrostLanternScene {
     static let artSize = CGSize(width: 393, height: 852)
     /// Text above this line of the art sits on the calm sky; below it, on the snow bank, it needs a card or a scrim.
     static let skyLine: CGFloat = 460
-    /// The scrim behind text over the scene: `appBackground` at this opacity (5.5:1 on the dark bank; 50 % is the floor).
-    static let scrimOpacity = 0.6
+    /// The scrim behind text over the scene: `appBackground` at this opacity (50 % is the contrast floor). 0.92 since
+    /// the owner's report: at 60 % the panels barely showed against the fence and lanterns, so the text read as loose
+    /// over busy art; at 0.92 each panel reads as a card and the text keeps the plain-page contrast.
+    static let scrimOpacity = 0.92
+    /// A card over the scene (plant cards, Home tiles): a plain colour at this opacity, so the scene shows a little
+    /// (owner: "a tad translucent"). No material or blur. At 0.92 (0.86 let the fence posts read through the words) the art behind shifts the card colour only slightly,
+    /// so the words keep AA contrast in light and dark.
+    static let cardOpacity = 0.92
     static let snowCount = 16
 
     /// Home and Garden for owners. Cosmetic, so it shows in Calm and Quiet Garden too.
