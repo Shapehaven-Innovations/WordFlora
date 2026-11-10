@@ -361,7 +361,10 @@ final class ReviewReadinessTests: XCTestCase {
         let defaults = try XCTUnwrap(apis.first { $0["NSPrivacyAccessedAPIType"] as? String == "NSPrivacyAccessedAPICategoryUserDefaults" })
         XCTAssertEqual(Set(defaults["NSPrivacyAccessedAPITypeReasons"] as? [String] ?? []), ["CA92.1", "1C8F.1"])
         // Tracking happens only for an adult who says yes to the App Tracking Transparency prompt.
-        XCTAssertEqual(plist["NSPrivacyTracking"] as? Bool, true)
+        // ITMS-91064: tracking true with no domains is invalid, and listed domains are blocked without ATT
+        // consent (teens never see the prompt). Like Google's own SDK manifest, declare neither key.
+        XCTAssertNil(plist["NSPrivacyTracking"])
+        XCTAssertNil(plist["NSPrivacyTrackingDomains"])
         let collected = try XCTUnwrap(plist["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
         let types = Set(collected.compactMap { $0["NSPrivacyCollectedDataType"] as? String })
         XCTAssertTrue(types.isSuperset(of: ["NSPrivacyCollectedDataTypeDeviceID", "NSPrivacyCollectedDataTypeAdvertisingData",
@@ -379,5 +382,8 @@ final class ReviewReadinessTests: XCTestCase {
         // The App Group store, and the app-only fallback when the group is missing.
         XCTAssertEqual(Set(apis.first?["NSPrivacyAccessedAPITypeReasons"] as? [String] ?? []), ["1C8F.1", "CA92.1"])
         XCTAssertEqual(plist["NSPrivacyTracking"] as? Bool, false)
+        // ITMS-91064: an empty domains or collected-data array next to tracking false is rejected.
+        XCTAssertNil(plist["NSPrivacyTrackingDomains"])
+        XCTAssertNil(plist["NSPrivacyCollectedDataTypes"])
     }
 }
