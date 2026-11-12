@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
@@ -7,6 +8,8 @@ struct SettingsView: View {
     @State private var reminderDenied = false
     @State private var restoring = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.requestReview) private var requestReview
+    @Environment(\.scenePhase) private var scenePhase
     @State private var restoreMessage: String?
     @State private var exportDoc: GardenBackupDocument?
     @State private var exporting = false
@@ -144,6 +147,8 @@ struct SettingsView: View {
             }
             Section("About") {
                 LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+                GatedLink("Rate WordFlora", url: Self.writeReviewURL, systemImage: "star")
+                    .accessibilityIdentifier("settings.rate")
             }
         }
         .fileExporter(isPresented: $exporting, document: exportDoc, contentType: .json,
@@ -158,6 +163,7 @@ struct SettingsView: View {
             GuideView(mode: .replay) { showGuide = false }
                 .environment(app)
         }
+        .task { requestReviewIfAllowed() }
         .readableFormMargins()
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
@@ -165,6 +171,22 @@ struct SettingsView: View {
         .sheet(item: $seasonsGate) { challenge in
             ParentalGateSheet(challenge: challenge, onPass: { seasonsGate = nil; router.go(.seasons) }, onCancel: { seasonsGate = nil })
         }
+    }
+
+    private static let writeReviewURL = URL(string: "https://apps.apple.com/app/id6677005015?action=write-review")!
+
+    /// Asks for a rating when Settings opens, only with nothing running; `ReviewRequestPolicy` holds the launch and throttle rules.
+    private func requestReviewIfAllowed() {
+        let policy = ReviewRequestPolicy()
+        guard policy.isDue(), scenePhase == .active else { return }
+        let ads = app.ads, formats = app.adFormats
+        let isQuiet = ReviewRequestPolicy.isQuiet(
+            roundInProgress: router.path.contains { if case .game = $0 { true } else { false } },
+            purchaseInProgress: restoring || app.entitlements.isTransacting,
+            adBusy: ads.isBusyWithAd || formats.cue != .hidden || formats.appOpenInFlight,
+            sceneActive: UIApplication.shared.applicationState == .active)
+        guard policy.consumeRequest(isQuiet: isQuiet) else { return }
+        requestReview()
     }
 
     /// One sync at a time, then one line under the row, read to VoiceOver.

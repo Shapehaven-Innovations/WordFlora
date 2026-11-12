@@ -26,6 +26,9 @@ final class EntitlementService {
     private(set) var loadFailed = false
     /// False until the first look at the player's transactions has finished. Ads and sync decisions wait for it.
     private(set) var hasLoaded = false
+    private var transactionsInFlight = 0
+    /// True while a purchase or a restore is running.
+    var isTransacting: Bool { transactionsInFlight > 0 }
     @ObservationIgnored nonisolated(unsafe) private var listener: Task<Void, Never>?
 
     init(startListening: Bool = true) {
@@ -124,6 +127,7 @@ final class EntitlementService {
     private func isLive(_ choice: PlusChoice) -> Bool { choice == .lifetime ? state.hasLifetime : state.hasPlus }
 
     func purchase(_ choice: PlusChoice) async -> PurchaseOutcome {
+        transactionsInFlight += 1; defer { transactionsInFlight -= 1 }
         guard let product = product(for: choice) else { return .failed }
         do {
             switch try await product.purchase() {
@@ -145,6 +149,7 @@ final class EntitlementService {
     /// either way.
     @discardableResult
     func restore() async -> Bool {
+        transactionsInFlight += 1; defer { transactionsInFlight -= 1 }
         var reached = true
         do { try await AppStore.sync() } catch { reached = false }
         await refresh()
@@ -181,6 +186,7 @@ final class EntitlementService {
     }
 
     func purchasePack(_ id: String) async -> PurchaseOutcome {
+        transactionsInFlight += 1; defer { transactionsInFlight -= 1 }
         guard let product = packProducts[id] else { return .failed }
         do {
             switch try await product.purchase() {
