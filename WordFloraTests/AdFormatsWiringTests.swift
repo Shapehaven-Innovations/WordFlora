@@ -11,7 +11,7 @@ import SwiftData
 final class AdFormatsWiringTests: XCTestCase {
     nonisolated private static let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_780_000_000))!
 
-    private static let settled = AdConsentSnapshot(consentResolved: true, canRequestAds: true, trackingResolved: true)
+    nonisolated private static let settled = AdConsentSnapshot(consentResolved: true, canRequestAds: true, trackingResolved: true)
 
     /// A player away for five hours on their tenth visit, consent settled, nothing on screen: every G4b rule says yes
     /// for 13 and over without Plus.

@@ -3,6 +3,8 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(GameRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var launchCounted = false
 
     var body: some View {
         @Bindable var router = router
@@ -29,6 +31,13 @@ struct RootView: View {
         }
         .overlay { AppOpenCueHost() }                        // G4b: the return cue covers everything while it is up
         .tint(Color.successText)
+        .onChange(of: scenePhase == .active, initial: true) { _, active in
+            // One count per foreground launch, for the rating prompt's new-user threshold.
+            if active, !launchCounted {
+                launchCounted = true
+                ReviewRequestPolicy().noteLaunch()
+            }
+        }
     }
 
     /// `-uitest-celebrate=<level>` (small, medium, large, calm, reduceMotion) draws that burst over the app.
@@ -57,7 +66,6 @@ struct RootView: View {
                     case .settings: SettingsView()
                     case .levelMap: LevelMapView()
                     case .visitorsBook: VisitorsBookView()
-                    default: ComingSoonView(title: String(describing: route))
                     }
                 }
         }

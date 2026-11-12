@@ -36,7 +36,7 @@ struct ShedView: View {
             : typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 10), GridItem(.flexible())]
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                ShedHeader(points: points, quiet: quiet, sceneCap: sceneCap) { router.go(.butterfly) }
+                ShedHeader(points: points, quiet: quiet, play: { router.go(.butterfly) }, sceneCap: sceneCap)
                 if app.showsWeatherHelpers { ShedWeatherSection().padding(.top, 6) }
                 sectionHeader(ShedCopy.toolsTitle, ShedCopy.toolsSubtitle).padding(.top, 6)
                 LazyVGrid(columns: columns, spacing: 10) {

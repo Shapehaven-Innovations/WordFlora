@@ -96,8 +96,8 @@ final class GameViewModel {
 
     init(modelContext: ModelContext, bank: WordBank, economy: Economy = .default,
          now: @escaping () -> Date = { .now }, calendar: Calendar = .current, seed: UInt64 = UInt64.random(in: .min ... .max),
-         sounds: SoundPlaying = SoundPlayer.shared) {
-        self.sounds = sounds
+         sounds: SoundPlaying? = nil) {
+        self.sounds = sounds ?? SoundPlayer.shared
         self.modelContext = modelContext
         self.bank = bank
         self.economy = economy

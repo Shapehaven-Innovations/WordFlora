@@ -39,6 +39,9 @@ final class AdsService {
     private var interstitial: InterstitialAd?
     private var rewarded: [AdUnit: RewardedAd] = [:]
     private var delegateKeepAlive: FullScreenDelegate?
+    private var presenting = false
+    /// True while a full-screen ad is up or any ad is loading.
+    var isBusyWithAd: Bool { presenting || preparing || loadingInterstitial || !loadingRewarded.isEmpty }
     /// Set by `releaseAll()` (treatment became `.none`: Plus, or an age answer under 13): nothing loads or shows
     /// until a later `prepare` with an allowed treatment.
     private(set) var suspended = false
@@ -87,7 +90,8 @@ final class AdsService {
                 guard isStillAllowed() else { return }
             case .start:
                 guard isStillAllowed() else { return }
-                MobileAds.shared.start(completionHandler: nil)
+                _ = await MobileAds.shared.start()
+                guard isStillAllowed() else { return }
                 started = true
                 Task { await preloadInterstitial(); await preloadRewarded(.rewarded) }
             }
@@ -244,7 +248,9 @@ final class AdsService {
     // MARK: Plumbing
 
     private func present(_ show: (FullScreenDelegate) -> Void) async -> Bool {
-        await withCheckedContinuation { continuation in
+        presenting = true
+        defer { presenting = false }
+        return await withCheckedContinuation { continuation in
             let delegate = FullScreenDelegate { shown in continuation.resume(returning: shown) }
             delegateKeepAlive = delegate
             show(delegate)

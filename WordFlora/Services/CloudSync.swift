@@ -82,7 +82,7 @@ final class CloudSyncMonitor {
     private(set) var lastFailed = false
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored nonisolated(unsafe) private var token: NSObjectProtocol?
-    @ObservationIgnored nonisolated(unsafe) private let center: NotificationCenter
+    @ObservationIgnored nonisolated private let center: NotificationCenter
 
     init(center: NotificationCenter = .default, defaults: UserDefaults = SharedDefaults.store, listen: Bool = true) {
         self.defaults = defaults

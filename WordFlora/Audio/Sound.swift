@@ -115,7 +115,7 @@ final class SoundPlayer: SoundPlaying {
     /// session warned that activating it there can stall the UI (it is thread-safe; a player activates it anyway).
     /// `offMain: false` (Read aloud handing back): at once, so a next `speak` cannot be overtaken by it.
     static func configureSession(offMain: Bool = true) {
-        let apply = {
+        let apply: @Sendable () -> Void = {
             try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
             try? AVAudioSession.sharedInstance().setActive(true)
         }

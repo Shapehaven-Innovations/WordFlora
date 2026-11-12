@@ -216,11 +216,9 @@ final class NativeAdCardUIView: NativeAdView {
         accessibilityElements = [badge, advertiser, headline, media, body, storeLine, cta, choices]
         accessibilityIdentifier = "nativeAdCard"
         applyColors()
-    }
-
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-        super.traitCollectionDidChange(previousTraitCollection)
-        applyColors()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) { (view: NativeAdCardUIView, _) in
+            view.applyColors()
+        }
     }
 
     private func applyColors() {
