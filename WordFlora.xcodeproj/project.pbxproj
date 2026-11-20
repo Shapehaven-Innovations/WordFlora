@@ -82,7 +82,6 @@
 		33F9745BFCE91884EC8E5B3C /* PackCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B21CEF2BD93D0F31D80E2AA /* PackCatalogTests.swift */; };
 		347A410A75615F9238BE8729 /* PotArtView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5937A430C3FA390AF941B091 /* PotArtView.swift */; };
 		350F8FED4A5BCFC5B4EBEDDF /* WeatherArtSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C98906C2750BE8B0E626CB39 /* WeatherArtSnapshotTests.swift */; };
-		F0964BFF78ACAD18E5451830 /* ReviewRequestPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2756A85403FB300B652EFC9E /* ReviewRequestPolicyTests.swift */; };
 		35282ADD9C51A8171A4AAB3B /* ReturnNudgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90DC766F91AA9703F8E25487 /* ReturnNudgeTests.swift */; };
 		35E6F9E2E0FBEFA232A6E0B1 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BA2007B9E2490E80F9FDF0 /* OnboardingView.swift */; };
 		38A1261D135A45B95FC980BA /* BadgesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB8C1CF6CE1E78960EB79CB /* BadgesUITests.swift */; };
@@ -262,7 +261,6 @@
 		B2A66AF6C98CAB94702EF6D2 /* ReliefArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF1248E07562D3379165721 /* ReliefArt.swift */; };
 		B2D7AF20A245D095F5421AF1 /* LoveEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF908A564AC2DBFD8ADCFBBA /* LoveEngineTests.swift */; };
 		B36DF466DA00B53CA30EB993 /* GardenBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBDCE1A9248AD5C4EDCBE08A /* GardenBackupTests.swift */; };
-		CD2ECAFEEAD153A9F89EE4F0 /* ReviewRequestPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3FF02A58C1C0E2FCD5F5486 /* ReviewRequestPolicy.swift */; };
 		B42D0E3153A7414966317C6A /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 801243E3923ADEAD47B705CE /* AppSettings.swift */; };
 		B488CE6B9E259DA4415DE492 /* WeatherShelterArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A170D71DACFD813C848FD6AE /* WeatherShelterArt.swift */; };
 		B4D85A26A2AE3706ED07C6DA /* ButterflyNetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1EA7292FB8ECBD24B622C5A /* ButterflyNetTests.swift */; };
@@ -295,6 +293,7 @@
 		CB990639F1FCBF7ADA55A4DD /* PetalNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 775F4A36E8702D537A139B4E /* PetalNotes.swift */; };
 		CC76825E7D6915AFCD0C239E /* GardenersCrown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AED6668DCEE9BF8FB0C92BD /* GardenersCrown.swift */; };
 		CCE97CB406660310AFDE68CE /* FadedBloomArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC523C72D5B948F83E2AA0A /* FadedBloomArt.swift */; };
+		CD2ECAFEEAD153A9F89EE4F0 /* ReviewRequestPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3FF02A58C1C0E2FCD5F5486 /* ReviewRequestPolicy.swift */; };
 		CDFE68830861208BA674F799 /* PlayerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = B439F16CAD385FC83F8BE288 /* PlayerProfile.swift */; };
 		CE5FA8A1B7CBD2843E93DD49 /* WeatherArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333953FCC06979F201C1B1C1 /* WeatherArt.swift */; };
 		CEA1AC229AD21480468AADCC /* VisitorsBookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBFC3EC62DDDD73C622380C6 /* VisitorsBookView.swift */; };
@@ -337,6 +336,7 @@
 		EDB86ADCB596F2390F8642F7 /* wf-word.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9BB89B0B7D5A508F1A4C13B4 /* wf-word.m4a */; };
 		EDC9869F995C67A16F2AB495 /* PotPickerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A7721B11B88B81E56630C05 /* PotPickerViews.swift */; };
 		EF9467241BBA43B535D516F9 /* WidgetActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF5CF61BBF7BC272D7B55BB /* WidgetActions.swift */; };
+		F0964BFF78ACAD18E5451830 /* ReviewRequestPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2756A85403FB300B652EFC9E /* ReviewRequestPolicyTests.swift */; };
 		F1EC73BEF7CC700E3392A9D0 /* Paywall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 235887FB6ABDC2ED7F728A3C /* Paywall.swift */; };
 		F4C0D43C87AF2524BB79A1A1 /* TendAnimationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F738E93544B38467408EB43 /* TendAnimationView.swift */; };
 		F58845130B115C13F2B6124D /* SeasonsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E47FE04BE8071A44957A3B /* SeasonsUITests.swift */; };
@@ -436,6 +436,7 @@
 		266B16D2FBF38C233CD39A05 /* DataReconciler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DataReconciler.swift; sourceTree = "<group>"; };
 		2732222DBF50FDA29A7C62BE /* PlantVoice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlantVoice.swift; sourceTree = "<group>"; };
 		273D0B97DCD04A94ECA1484E /* FeatureUnlockPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureUnlockPolicy.swift; sourceTree = "<group>"; };
+		2756A85403FB300B652EFC9E /* ReviewRequestPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReviewRequestPolicyTests.swift; sourceTree = "<group>"; };
 		27D280715356604010862055 /* EngagementUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EngagementUITests.swift; sourceTree = "<group>"; };
 		295580642BF641C3BDA83AE3 /* SpeedBloomUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpeedBloomUITests.swift; sourceTree = "<group>"; };
 		2A73199BBAF18CA9278ADDD0 /* AdFormatsUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AdFormatsUITests.swift; sourceTree = "<group>"; };
@@ -553,7 +554,6 @@
 		7E47F17A0000000000000006 /* CloudSync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
 		7F70CB02A7B09BF0E9027412 /* PlantCatalogTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlantCatalogTests.swift; sourceTree = "<group>"; };
 		7FF5CF61BBF7BC272D7B55BB /* WidgetActions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetActions.swift; sourceTree = "<group>"; };
-		C3FF02A58C1C0E2FCD5F5486 /* ReviewRequestPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReviewRequestPolicy.swift; sourceTree = "<group>"; };
 		801243E3923ADEAD47B705CE /* AppSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		81A738D4825EDE5CDE9AA4F4 /* LifePalette.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LifePalette.swift; sourceTree = "<group>"; };
 		81CCEFF6C6318E96F5F6BA88 /* wf-ambient.caf */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file; path = "wf-ambient.caf"; sourceTree = "<group>"; };
@@ -573,7 +573,6 @@
 		8FDAD053638CA18F19E93110 /* Weather.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Weather.swift; sourceTree = "<group>"; };
 		9075581718316A5EDE6C92FD /* GameViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameViewModel.swift; sourceTree = "<group>"; };
 		909E3EE9D33E5BC4BBD0BBE2 /* WordDifficulty.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WordDifficulty.swift; sourceTree = "<group>"; };
-		2756A85403FB300B652EFC9E /* ReviewRequestPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReviewRequestPolicyTests.swift; sourceTree = "<group>"; };
 		90DC766F91AA9703F8E25487 /* ReturnNudgeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReturnNudgeTests.swift; sourceTree = "<group>"; };
 		9112EA0C7C78CD5C0BBDF205 /* PlantCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlantCard.swift; sourceTree = "<group>"; };
 		9210EAEA817412B2BE3E18B6 /* GentleNetCopy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GentleNetCopy.swift; sourceTree = "<group>"; };
@@ -647,6 +646,7 @@
 		C19C4668A7EFD195748409A0 /* WordTilesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WordTilesView.swift; sourceTree = "<group>"; };
 		C1EA7292FB8ECBD24B622C5A /* ButterflyNetTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ButterflyNetTests.swift; sourceTree = "<group>"; };
 		C2004661176B5B7000630E9F /* LoveEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoveEngine.swift; sourceTree = "<group>"; };
+		C3FF02A58C1C0E2FCD5F5486 /* ReviewRequestPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReviewRequestPolicy.swift; sourceTree = "<group>"; };
 		C40D198A32674A4B82B5E6DA /* GardenWeatherTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GardenWeatherTests.swift; sourceTree = "<group>"; };
 		C6ED273B0B0598740662FBAA /* WeeklyNoteUITestFixture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeeklyNoteUITestFixture.swift; sourceTree = "<group>"; };
 		C73101B54140F34289C21BFD /* KeyboardView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KeyboardView.swift; sourceTree = "<group>"; };
@@ -1854,7 +1854,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = WordFloraWidget/WordFloraWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = P9Z5QB8965;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = WordFloraWidget/Info.plist;
@@ -1864,7 +1864,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.WordFlora.WordFloraWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -2042,7 +2042,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "WordFlora/WordFlora-Simulator.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_ASSET_PATHS = "\"WordFlora/Preview Content\"";
 				DEVELOPMENT_TEAM = P9Z5QB8965;
 				ENABLE_PREVIEWS = YES;
@@ -2058,7 +2058,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.WordFlora;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -2080,7 +2080,7 @@
 				CODE_SIGN_ENTITLEMENTS = WordFlora/WordFlora.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_ASSET_PATHS = "\"WordFlora/Preview Content\"";
 				DEVELOPMENT_TEAM = P9Z5QB8965;
 				ENABLE_PREVIEWS = YES;
@@ -2096,7 +2096,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.WordFlora;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -2115,7 +2115,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = WordFloraWidget/WordFloraWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = P9Z5QB8965;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = WordFloraWidget/Info.plist;
@@ -2125,7 +2125,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.WordFlora.WordFloraWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
