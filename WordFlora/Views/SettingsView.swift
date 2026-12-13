@@ -177,15 +177,9 @@ struct SettingsView: View {
 
     /// Asks for a rating when Settings opens, only with nothing running; `ReviewRequestPolicy` holds the launch and throttle rules.
     private func requestReviewIfAllowed() {
-        let policy = ReviewRequestPolicy()
-        guard policy.isDue(), scenePhase == .active else { return }
-        let ads = app.ads, formats = app.adFormats
-        let isQuiet = ReviewRequestPolicy.isQuiet(
-            roundInProgress: router.path.contains { if case .game = $0 { true } else { false } },
-            purchaseInProgress: restoring || app.entitlements.isTransacting,
-            adBusy: ads.isBusyWithAd || formats.cue != .hidden || formats.appOpenInFlight,
-            sceneActive: UIApplication.shared.applicationState == .active)
-        guard policy.consumeRequest(isQuiet: isQuiet) else { return }
+        guard scenePhase == .active,
+              app.consumeReviewRequest(roundInProgress: router.path.contains { if case .game = $0 { true } else { false } },
+                                       purchaseInProgress: restoring || app.entitlements.isTransacting) else { return }
         requestReview()
     }
 

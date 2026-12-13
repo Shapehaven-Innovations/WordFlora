@@ -204,13 +204,13 @@ final class ButterflyNetTests: XCTestCase {
         var net = ButterflyNet(restPoint: CGPoint(x: 300, y: 500))
         // A quick 120 pt move of the finger (the time constant is 0.06 s: 3.6% is left after 0.2 s).
         net.touchDown(at: CGPoint(x: 100, y: 100)); net.drag(to: CGPoint(x: 220, y: 100))
-        net.step(1.0 / 30, reduceMotion: false)
+        _ = net.step(1.0 / 30, reduceMotion: false)
         XCTAssertGreaterThan(hypot(net.position.x - 220, net.position.y - 100), 20, "it trails the finger")
-        for _ in 0..<5 { net.step(1.0 / 30, reduceMotion: false) }
+        for _ in 0..<5 { _ = net.step(1.0 / 30, reduceMotion: false) }
         XCTAssertLessThan(hypot(net.position.x - 220, net.position.y - 100), 5, "within 5 pt in 0.2 s")
         var still = ButterflyNet(restPoint: CGPoint(x: 300, y: 500))
         still.touchDown(at: CGPoint(x: 100, y: 100)); still.drag(to: CGPoint(x: 260, y: 220))
-        still.step(1.0 / 30, reduceMotion: true)
+        _ = still.step(1.0 / 30, reduceMotion: true)
         XCTAssertEqual(still.position, CGPoint(x: 260, y: 220))
     }
 

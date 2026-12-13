@@ -81,7 +81,7 @@ struct GardenAdBanner: UIViewRepresentable {
         init(onReceive: @escaping (Bool) -> Void, height: Binding<CGFloat>) { self.onReceive = onReceive; self.height = height }
 
         private func makeBanner(unit: AdUnit) -> BannerView {
-            let b = BannerView(adSize: currentOrientationAnchoredAdaptiveBanner(width: AdBannerView.width))
+            let b = BannerView(adSize: largeAnchoredAdaptiveBanner(width: AdBannerView.width))
             b.adUnitID = AdsService.unitID(unit)
             b.rootViewController = AdsService.rootViewController()
             b.delegate = self

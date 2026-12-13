@@ -2,6 +2,15 @@ import Foundation
 
 /// Words for the resting card (after every third regular round or the Daily Bloom) and the under-13 break card.
 /// Positive only, grade 2-3 reading level; every line is checked by CopySafety in RestCardTests.
+/// Which of the resting card's two choices leads. Stopping takes the primary button on every second card of a sitting,
+/// and on every card once the visit's ads are spent, so "One more" does not run on by itself.
+enum RestCardLayout {
+    static func stopIsPrimary(roundsThisSitting: Int, pushedShown: Int) -> Bool {
+        let card = roundsThisSitting / 3
+        return pushedShown >= AdCaps.current.pushedPerSession || (card > 0 && card % 2 == 0)
+    }
+}
+
 enum RestCardCopy {
     // Resting card
     static let restTitle = "The garden is resting"

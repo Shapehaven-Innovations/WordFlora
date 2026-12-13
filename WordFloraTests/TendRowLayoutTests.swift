@@ -6,6 +6,7 @@ import UIKit
 /// The plant page's tend buttons: every word on every button (titles and captions in the ready, done, supply and seed
 /// states) fits its tile on one line, so nothing breaks mid-word ("Trimme / d"), at every text size from xSmall to
 /// AX XXXL on 375, 393 and 402 pt wide iPhones (docs/pm/toolbar-fit-review.md; lead ruling 2026-11-07).
+@MainActor
 final class TendRowLayoutTests: XCTestCase {
     private let screens: [CGFloat] = [375, 393, 402]
 

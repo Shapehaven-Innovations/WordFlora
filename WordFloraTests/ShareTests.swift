@@ -38,6 +38,16 @@ final class ShareTests: XCTestCase {
         XCTAssertTrue(t.hasPrefix("WordFlora Daily Bloom · May 28"), t)
     }
 
+    /// A share can lead to an install: every message that leaves the app carries the App Store link.
+    func testEveryShareMessageCarriesTheAppStoreLink() {
+        let link = "https://apps.apple.com/app/id6677005015"
+        XCTAssertTrue(DailyShare.text(date: day, calendar: cal, solved: true, petalsRemaining: 8, maxPetals: 8, helpers: 0, word: "FERN").hasSuffix("\n" + link))
+        for message in [PlantShare.message(plantName: "Rose"), BadgeShare.message(title: "Plant Collector", tier: 3),
+                        AppStoreLink.appended(to: WeeklyNoteCopy.caption)] {
+            XCTAssertTrue(message.hasSuffix("\n" + link), message)
+        }
+    }
+
     func testPlantShareCaptionNamesThePlantAndStaysKind() {
         let c = PlantShare.caption(plantName: "Venus Flytrap")
         XCTAssertEqual(c, "I found a Venus Flytrap in WordFlora!")

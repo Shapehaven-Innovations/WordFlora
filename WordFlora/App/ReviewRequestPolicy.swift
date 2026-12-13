@@ -3,7 +3,7 @@ import Foundation
 
 /// Decides when the App Store rating prompt may be requested. Holds no UI and no platform types, so the view layer only calls StoreKit.
 struct ReviewRequestPolicy {
-    static let launchesNeeded = 5
+    static let launchesNeeded = 3
     static let minimumDaysBetweenAsks = 120
 
     enum Key {

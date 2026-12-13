@@ -10,17 +10,17 @@ final class ReviewRequestPolicyTests: XCTestCase {
     }
 
     /// A policy past the launch threshold unless told otherwise.
-    private func policy(_ defaults: UserDefaults, version: String = "1.0", launches: Int = 5) -> ReviewRequestPolicy {
+    private func policy(_ defaults: UserDefaults, version: String = "1.0", launches: Int = ReviewRequestPolicy.launchesNeeded) -> ReviewRequestPolicy {
         let policy = ReviewRequestPolicy(defaults: defaults, appVersion: version)
         for _ in 0..<launches { policy.noteLaunch() }
         return policy
     }
 
-    func testNoAskBeforeTheFifthForegroundLaunch() {
+    func testNoAskBeforeTheThirdForegroundLaunch() {
         let defaults = freshDefaults()
         let p = policy(defaults, launches: 0)
         XCTAssertFalse(p.consumeRequest(isQuiet: true, now: start))
-        for _ in 0..<4 {
+        for _ in 1..<ReviewRequestPolicy.launchesNeeded {
             p.noteLaunch()
             XCTAssertFalse(p.consumeRequest(isQuiet: true, now: start))
         }
@@ -67,9 +67,9 @@ final class ReviewRequestPolicyTests: XCTestCase {
         XCTAssertEqual(defaults.object(forKey: ReviewRequestPolicy.Key.lastAskedDate) as? Date, start)
     }
 
-    func testANewVersionWithFewerThanFiveLaunchesDoesNotAsk() {
+    func testANewVersionWithFewerThanThreeLaunchesDoesNotAsk() {
         let defaults = freshDefaults()
-        let p = policy(defaults, version: "2.0", launches: 4)
+        let p = policy(defaults, version: "2.0", launches: ReviewRequestPolicy.launchesNeeded - 1)
         XCTAssertFalse(p.consumeRequest(isQuiet: true, now: start))
         p.noteLaunch()
         XCTAssertTrue(p.consumeRequest(isQuiet: true, now: start))
