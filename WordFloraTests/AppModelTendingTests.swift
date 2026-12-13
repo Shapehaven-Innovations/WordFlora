@@ -427,6 +427,28 @@ final class AppModelTendingTests: XCTestCase {
         XCTAssertFalse(app.canOfferRewarded)
     }
 
+    func testFinishingOnboardingCountsAsTheFirstSessionSoBannerAndRewardedWorkAtOnce() throws {
+        let app = try makeApp(); app.settings.ageBand = .eighteenPlus; app.settings.completedSessions = 0
+        app.finishOnboarding()
+        XCTAssertEqual(app.settings.completedSessions, 1)
+        XCTAssertTrue(app.showBanner)
+        app.settings.completedSessions = 5
+        app.finishOnboarding()
+        XCTAssertEqual(app.settings.completedSessions, 5, "never lowers the count")
+    }
+
+    func testNoRatingAskForUnderThirteenOrAnUnknownAge() throws {
+        let app = try makeApp()
+        let defaults = UserDefaults(suiteName: "wf-review-\(UUID().uuidString)")!
+        defaults.set(ReviewRequestPolicy.launchesNeeded, forKey: ReviewRequestPolicy.Key.launchCount)
+        let policy = ReviewRequestPolicy(defaults: defaults, appVersion: "1.3")
+        for band in [AgeBand.under13, nil] {
+            app.settings.ageBand = band
+            XCTAssertFalse(app.consumeReviewRequest(roundInProgress: false, purchaseInProgress: false, policy: policy))
+        }
+        XCTAssertNil(defaults.object(forKey: ReviewRequestPolicy.Key.lastAskedDate), "nothing is recorded")
+    }
+
     func testDailyBloomCanOnlyBePlayedOncePerDay() throws {
         var clock = Date(timeIntervalSince1970: 1_780_000_000)
         let words = (0..<3).map { i in WordEntry(id: "d\(i)", word: ["SEED", "LEAF", "ROOT"][i], display: "x", hint: "h", hint2: nil, fact: "f", level: 1, kind: .vocab,

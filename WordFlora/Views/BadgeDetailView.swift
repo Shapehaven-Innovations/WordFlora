@@ -43,7 +43,7 @@ struct BadgeDetailView: View {
                 }
                 VStack(spacing: Space.m) {
                     if app.canShareBadges, let card {
-                        ShareLink(item: card, message: Text(BadgeShare.caption(title: title, tier: tier)),
+                        ShareLink(item: card, message: Text(BadgeShare.message(title: title, tier: tier)),
                                   preview: SharePreview(BadgeShare.caption(title: title, tier: tier), image: card)) {
                             Label(BadgeShare.button, systemImage: "square.and.arrow.up")
                         }

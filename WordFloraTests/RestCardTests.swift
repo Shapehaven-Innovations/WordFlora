@@ -128,6 +128,16 @@ final class RestCardTests: XCTestCase {
         XCTAssertFalse(app.adWouldPlayOnOneMore)
     }
 
+    // MARK: which button leads
+
+    func testStopLeadsOnEverySecondCardAndOnceTheVisitsAdsAreSpent() {
+        XCTAssertFalse(RestCardLayout.stopIsPrimary(roundsThisSitting: 3, pushedShown: 0))
+        XCTAssertTrue(RestCardLayout.stopIsPrimary(roundsThisSitting: 6, pushedShown: 0))
+        XCTAssertFalse(RestCardLayout.stopIsPrimary(roundsThisSitting: 9, pushedShown: 1))
+        XCTAssertTrue(RestCardLayout.stopIsPrimary(roundsThisSitting: 3, pushedShown: AdCaps.current.pushedPerSession))
+        XCTAssertFalse(RestCardLayout.stopIsPrimary(roundsThisSitting: 0, pushedShown: 0), "the Daily Bloom card")
+    }
+
     // MARK: copy
 
     func testEveryRestAndBreakCardLineIsGentle() {

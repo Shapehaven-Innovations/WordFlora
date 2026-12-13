@@ -321,7 +321,7 @@ final class AdsService {
         guard id.contains(AdUnit.googleTestPublisher) else { return nil }        // never a real id
         MobileAds.shared.requestConfiguration.maxAdContentRating = .general
         _ = await MobileAds.shared.start()
-        let banner = BannerView(adSize: currentOrientationAnchoredAdaptiveBanner(width: root.view.bounds.width))
+        let banner = BannerView(adSize: largeAnchoredAdaptiveBanner(width: root.view.bounds.width))
         banner.adUnitID = id
         banner.rootViewController = root
         root.view.addSubview(banner)
@@ -418,10 +418,10 @@ struct AdBannerView: UIViewRepresentable {
 
     /// The anchored adaptive height for this width, known before any ad loads (Google computes it from the width
     /// alone), so Home and Garden reserve a slot that never clips the ad and never jumps when it arrives.
-    static var slotHeight: CGFloat { currentOrientationAnchoredAdaptiveBanner(width: width).size.height }
+    static var slotHeight: CGFloat { largeAnchoredAdaptiveBanner(width: width).size.height }
 
     func makeUIView(context: Context) -> BannerView {
-        let banner = BannerView(adSize: currentOrientationAnchoredAdaptiveBanner(width: Self.width))
+        let banner = BannerView(adSize: largeAnchoredAdaptiveBanner(width: Self.width))
         banner.adUnitID = AdsService.unitID(unit)
         banner.rootViewController = AdsService.rootViewController()
         let h = banner.adSize.size.height

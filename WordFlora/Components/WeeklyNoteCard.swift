@@ -127,7 +127,7 @@ struct WeeklyNoteActions: View {
             // the picture renders; until then the slot holds an invisible copy of the button.
             if canShare {
                 if let shareImage {
-                    ShareLink(item: shareImage, message: Text(WeeklyNoteCopy.caption),
+                    ShareLink(item: shareImage, message: Text(AppStoreLink.appended(to: WeeklyNoteCopy.caption)),
                               preview: SharePreview(WeeklyNoteCopy.caption, image: shareImage)) { shareLabel }
                         .buttonStyle(SecondaryButtonStyle())
                         .accessibilityHint(WeeklyNoteCopy.shareHint)

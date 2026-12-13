@@ -1,5 +1,11 @@
 import Foundation
 
+/// Where a share sends someone who does not have the app yet.
+enum AppStoreLink {
+    static let url = "https://apps.apple.com/app/id6677005015"
+    static func appended(to message: String) -> String { message + "\n" + url }
+}
+
 /// Spoiler-free sharing (spec sections 3, 18): petals as emoji, never letters; a resting round is shared kindly.
 enum DailyShare {
     static func text(date: Date, calendar: Calendar, solved: Bool, petalsRemaining: Int, maxPetals: Int, helpers: Int, word: String) -> String {
@@ -13,7 +19,7 @@ enum DailyShare {
             lines.append("🌿 A resting round today")
         }
         if helpers > 0 { lines.append("🌱 \(helpers) helper\(helpers == 1 ? "" : "s")") }
-        return lines.joined(separator: "\n")
+        return AppStoreLink.appended(to: lines.joined(separator: "\n"))
     }
 }
 
@@ -26,6 +32,7 @@ enum ShareGate {
 enum PlantShare {
     /// The species name only: a typed plant name is the player's own and never leaves the device in a share.
     static func caption(plantName: String) -> String { "I found a \(plantName) in WordFlora!" }
+    static func message(plantName: String) -> String { AppStoreLink.appended(to: caption(plantName: plantName)) }
 }
 
 /// Sharing a badge card (design-preview/brand/v4/badges.html, section 4): a picture of the badge with its name, tier
@@ -43,4 +50,5 @@ enum BadgeShare {
 
     /// "I earned the Gold Plant Collector badge in WordFlora!"
     static func caption(title: String, tier: Int) -> String { "I earned the \(name(title: title, tier: tier)) in WordFlora!" }
+    static func message(title: String, tier: Int) -> String { AppStoreLink.appended(to: caption(title: title, tier: tier)) }
 }

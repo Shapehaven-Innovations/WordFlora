@@ -118,7 +118,7 @@ struct NameStoryCard: View {
                 }
                 Spacer(minLength: 8)
                 if canShare {
-                    ShareLink(item: content.shareText) {
+                    ShareLink(item: AppStoreLink.appended(to: content.shareText)) {
                         Label("Share", systemImage: "square.and.arrow.up")
                             .font(Theme.font(.subheadline, weight: .heavy)).foregroundStyle(Color.appPrimaryText)
                             .frame(minHeight: Theme.minTap)

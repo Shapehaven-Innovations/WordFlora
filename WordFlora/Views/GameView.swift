@@ -430,7 +430,8 @@ struct GameView: View {
             }.buttonStyle(SecondaryButtonStyle())
         } else if let name = vm.earnedPlantName, let plant = app.plants().first(where: { $0.name == name }),
                   let card = PlantShareCard(plantName: plant.name, botanicalName: plant.botanicalName, imageName: plant.imageName, fact: plant.botanicalFact).rendered() {
-            ShareLink(item: card, preview: SharePreview(PlantShare.caption(plantName: plant.name), image: card)) {
+            ShareLink(item: card, message: Text(PlantShare.message(plantName: plant.name)),
+                      preview: SharePreview(PlantShare.caption(plantName: plant.name), image: card)) {
                 Label("Share this plant", systemImage: "square.and.arrow.up")
             }.buttonStyle(SecondaryButtonStyle())
         }
@@ -465,6 +466,35 @@ struct GameView: View {
         }
     }
 
+    private var stopLeads: Bool {
+        RestCardLayout.stopIsPrimary(roundsThisSitting: vm.roundsThisSitting, pushedShown: app.adSession.pushedShown)
+    }
+
+    private var oneMoreButton: some View {
+        Button(RestCardCopy.oneMore) { showRestCard = false; Task { await app.adBeforeNextRound(); vm.startRound() } }
+            .accessibilityIdentifier("restCard.oneMore")
+    }
+
+    @ViewBuilder private var oneMoreAdNote: some View {
+        if adNoteOnOneMore {
+            // Said beside the choice that can lead to an ad, never hidden away.
+            Label(RestCardCopy.adNote, systemImage: "info.circle")
+                .font(Theme.font(.footnote)).foregroundStyle(Color.secondaryText)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("restCard.adNote")
+        }
+    }
+
+    // An explicit label that may wrap, as the grown-up sheet's Continue: the audit read the
+    // button's one-line label as clipped.
+    private var enoughButton: some View {
+        Button { showRestCard = false; app.markRestExit(); router.home() } label: {
+            Text(RestCardCopy.enough).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("restCard.enough")
+    }
+
     private var restCard: some View {
         dimmed(padding: 0, centered: true) {
             VStack(spacing: 0) {
@@ -483,22 +513,15 @@ struct GameView: View {
                     .background(Color.tileGardenFill, in: Capsule())
                     .accessibilityElement(children: .combine)
                     VStack(spacing: 10) {
-                        Button(RestCardCopy.oneMore) { showRestCard = false; Task { await app.adBeforeNextRound(); vm.startRound() } }
-                            .buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("restCard.oneMore")
-                        if adNoteOnOneMore {
-                            // Said beside the choice that can lead to an ad, never hidden away.
-                            Label(RestCardCopy.adNote, systemImage: "info.circle")
-                                .font(Theme.font(.footnote)).foregroundStyle(Color.secondaryText)
-                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                                .accessibilityElement(children: .combine)
-                                .accessibilityIdentifier("restCard.adNote")
+                        if stopLeads {
+                            enoughButton.buttonStyle(PrimaryButtonStyle())
+                            oneMoreButton.buttonStyle(SecondaryButtonStyle())
+                            oneMoreAdNote
+                        } else {
+                            oneMoreButton.buttonStyle(PrimaryButtonStyle())
+                            oneMoreAdNote
+                            enoughButton.buttonStyle(SecondaryButtonStyle())
                         }
-                        // An explicit label that may wrap, as the grown-up sheet's Continue: the audit read the
-                        // button's one-line label as clipped.
-                        Button { showRestCard = false; app.markRestExit(); router.home() } label: {
-                            Text(RestCardCopy.enough).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .buttonStyle(SecondaryButtonStyle()).accessibilityIdentifier("restCard.enough")
                     }
                     .padding(.top, 6)
                     hintRow
@@ -648,6 +671,7 @@ struct GameView: View {
     private func afterRound() {
         app.pauseBadgeMoments(.round, false)
         if tutorial { onTutorialFinished(); return }
+        if vm.earnedPlantName != nil || (vm.isDaily && vm.phase == .won) { app.ratingMoment = true }
         if vm.sessionBeat {
             adNoteOnOneMore = app.adWouldPlayOnOneMore
             goAdFreeOnCard = app.showBanner

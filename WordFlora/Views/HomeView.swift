@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// Colour pair for one Explore tile (design-preview/home-v2/notes-color.md).
@@ -70,6 +71,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(GameRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.requestReview) private var requestReview
 
     @ScaledMetric(relativeTo: .title3) private var gearSize: CGFloat = 22
     @ScaledMetric(relativeTo: .title2) private var playIcon: CGFloat = 22
@@ -203,7 +205,8 @@ struct HomeView: View {
         .frostLanternBackground(app.showsWinterScene && !showNudge)      // the snowy lantern scene for pack owners
         .safeAreaInset(edge: .bottom) { if !showNudge { bannerArea } }
         .task(id: app.restExitAt) { await followReturnWindow() }
-        .task { await app.prepareBannerIfAllowed() }
+        .task(id: app.restExitAt) { await askForRatingAfterStopping() }
+        .task(id: app.entitlements.hasLoaded) { await app.prepareBannerIfAllowed() }
         .onAppear {
             app.refreshWeather(); app.markWeatherSeen()
             if app.homeWeather.quietsOffers { weatherVisit = true }      // no ad banner in a visit with the weather
@@ -371,6 +374,16 @@ struct HomeView: View {
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         guard !Task.isCancelled else { return }
         playAdNote = app.returnVisit == .adMayPlay
+    }
+
+    /// Home after "That's enough for now", a new plant or a solved Daily Bloom is a quiet, happy moment to ask.
+    private func askForRatingAfterStopping() async {
+        guard app.restExitAt != nil || app.ratingMoment else { return }
+        try? await Task.sleep(for: .seconds(1))          // Home settles first
+        guard !Task.isCancelled, router.path.isEmpty,
+              app.consumeReviewRequest(roundInProgress: false, purchaseInProgress: app.entitlements.isTransacting) else { return }
+        app.ratingMoment = false
+        requestReview()
     }
 
     @ViewBuilder private var playAdNoteLabel: some View {

@@ -214,14 +214,14 @@ final class PackCatalogTests: XCTestCase {
         let first = AppModel.recordLanternKeeperGrowth(plant, into: &state, on: .now, quiet: false)
         XCTAssertEqual(first.map(\.badgeId), ["lantern_keeper"]); XCTAssertEqual(first.first?.tier, 1)
         XCTAssertEqual(AppModel.recordLanternKeeperGrowth(plant, into: &state, on: .now, quiet: false), [], "the same stage counts once")
-        for stage in 2...4 { plant.stage = stage; AppModel.recordLanternKeeperGrowth(plant, into: &state, on: .now, quiet: false) }
+        for stage in 2...4 { plant.stage = stage; _ = AppModel.recordLanternKeeperGrowth(plant, into: &state, on: .now, quiet: false) }
         XCTAssertEqual(state.progress(of: .lanternKeeper), 4); XCTAssertEqual(state.tier(of: "lantern_keeper"), 2)
         var quiet = BadgeState(defs: defs)
         XCTAssertEqual(AppModel.recordLanternKeeperGrowth(plant, into: &quiet, on: .now, quiet: true), [])
         XCTAssertEqual(quiet.progress(of: .lanternKeeper), 0, "Quiet Garden counts nothing")
         // Marks merge by union, like every mark.
         var other = BadgeState(defs: defs); plant.stage = 1
-        AppModel.recordLanternKeeperGrowth(plant, into: &other, on: .now, quiet: false)
+        _ = AppModel.recordLanternKeeperGrowth(plant, into: &other, on: .now, quiet: false)
         XCTAssertEqual(state.merged(with: other).marks(of: .lanternKeeper), 4)
     }
 

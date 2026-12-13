@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import CloudKit
 import SwiftData
 
@@ -157,10 +158,30 @@ final class AppModel {
         FeatureUnlockPolicy.isUnlocked(f, stats: unlockStats, showEverything: settings.showEverything)
     }
 
+    // MARK: Rating prompt
+
+    /// A plant arrived or the Daily Bloom was solved: Home asks for a rating the next time it is on screen.
+    var ratingMoment = false
+
+    /// True when the App Store rating prompt may be requested now; `ReviewRequestPolicy` holds the launch and throttle
+    /// rules, and a true answer is recorded as this version's ask.
+    /// Never for under 13 or an unknown age, the same line as sharing.
+    func consumeReviewRequest(roundInProgress: Bool, purchaseInProgress: Bool, policy: ReviewRequestPolicy = ReviewRequestPolicy()) -> Bool {
+        guard ShareGate.isAllowed(ageBand: settings.ageBand), policy.isDue() else { return false }
+        let isQuiet = ReviewRequestPolicy.isQuiet(
+            roundInProgress: roundInProgress,
+            purchaseInProgress: purchaseInProgress,
+            adBusy: ads.isBusyWithAd || adFormats.cue != .hidden || adFormats.appOpenInFlight,
+            sceneActive: UIApplication.shared.applicationState == .active)
+        return policy.consumeRequest(isQuiet: isQuiet)
+    }
+
     // MARK: Onboarding
 
     func finishOnboarding() {
         settings.onboardingComplete = true
+        // The first session counts from here, so banners and rewarded videos do not wait for a relaunch.
+        settings.completedSessions = max(settings.completedSessions, 1)
         onboarding.skip()
     }
 

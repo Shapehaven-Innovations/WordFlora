@@ -263,7 +263,7 @@ enum AdPolicy {
         if c.aroundDailyBloom { return .daily }
         if c.lastRoundWasLoss { return .loss }
         if c.roundsSinceAd < c.frequency { return .formatCap }
-        if c.completedSessions < 1 { return .firstSession }
+        if c.completedSessions < 2 { return .firstSession }
         if c.completedSessions < 3 && c.wordLevelUps < 1 { return .grace }
         if let last = c.lastAdAt, c.now.timeIntervalSince(last) < c.minGapSeconds { return .gap }
         if c.adsToday >= c.maxPerDay { return .dayCap }
