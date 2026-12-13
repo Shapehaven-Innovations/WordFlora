@@ -424,10 +424,22 @@ struct GameView: View {
         if !app.canShare {
             EmptyView()
         } else if vm.isDaily {
-            ShareLink(item: DailyShare.text(date: .now, calendar: .current, solved: true, petalsRemaining: vm.petalsRemaining,
-                                            maxPetals: Economy.default.maxPetals, helpers: vm.helpersUsed, word: vm.currentWord)) {
-                Label("Share your Daily Bloom", systemImage: "square.and.arrow.up")
-            }.buttonStyle(SecondaryButtonStyle())
+            // The picture, with the text share as its message; the text alone if the picture cannot be drawn.
+            let text = DailyShare.text(date: .now, calendar: .current, solved: true, petalsRemaining: vm.petalsRemaining,
+                                       maxPetals: Economy.default.maxPetals, helpers: vm.helpersUsed, word: vm.currentWord)
+            if let card = DailyBloomShareCard(date: .now, calendar: .current, petalsRemaining: vm.petalsRemaining,
+                                              maxPetals: Economy.default.maxPetals, helpers: vm.helpersUsed).rendered() {
+                ShareLink(item: card, message: Text(text),
+                          preview: SharePreview(DailyBloomCardCopy.caption(date: .now, calendar: .current), image: card)) {
+                    Label(DailyBloomCardCopy.button, systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            } else {
+                ShareLink(item: text) {
+                    Label(DailyBloomCardCopy.button, systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            }
         } else if let name = vm.earnedPlantName, let plant = app.plants().first(where: { $0.name == name }),
                   let card = PlantShareCard(plantName: plant.name, botanicalName: plant.botanicalName, imageName: plant.imageName, fact: plant.botanicalFact).rendered() {
             ShareLink(item: card, message: Text(PlantShare.message(plantName: plant.name)),
