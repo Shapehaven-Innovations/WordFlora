@@ -306,6 +306,8 @@ struct WordFloraApp: App {
                     if phase == .background || phase == .inactive { app.refreshReminders() }
                     if phase == .background { WidgetCenter.shared.reloadAllTimelines() }      // once per backgrounding
                     if phase == .active { app.refreshFreeDrops(); app.updateAmbience(); app.updateSyncFlag(); app.refreshQuestFromGarden() }
+                    // Game Center: a quiet sign-in only if the player turned it on (never a sheet at launch).
+                    if phase == .active { app.gameCenterSceneActive() }
                     // (Not in UI tests: they set the row's state with -uitest-cloud, whatever the simulator's account.)
                     if phase == .active && !CommandLine.arguments.contains("-uitest") { Task { await app.refreshCloudAccount() } }
                     if phase == .background { SoundPlayer.shared.stopAmbient() }
