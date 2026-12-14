@@ -62,7 +62,7 @@ extension AppModel {
     func perkPath(_ perk: RewardedPerk) -> PerkPath {
         var i = adInputs()
         if perk == .hint { i.perk.shortAdNoteShowing = adWouldPlayOnOneMore }
-        if !adsEnabled && AdPolicy.treatment(ageBand: i.ageBand, hasPlus: i.hasPlus) != .none { return .hidden }
+        if !adsEnabled && AdPolicy.treatment(ageBand: i.ageBand, hasPlus: i.hasPlus, isMac: i.isMac) != .none { return .hidden }
         return AdPolicy.path(perk, i)
     }
 

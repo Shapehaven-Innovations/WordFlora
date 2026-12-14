@@ -19,7 +19,7 @@ struct FamilyShareNudgeRow: View {
         switch audience {
         case .none: EmptyView()
         case .grownUp:
-            VStack(alignment: .leading, spacing: 2) { line(FamilyShareNudge.Copy.grownUpLine); grownUpButton }
+            VStack(alignment: .leading, spacing: 2) { line(FamilyShareNudge.Copy.grownUpLine(isMac: AppPlatform.isMac)); grownUpButton }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("familyShare.grownUps")

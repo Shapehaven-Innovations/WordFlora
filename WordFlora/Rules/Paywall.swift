@@ -100,6 +100,8 @@ enum PaywallCopy {
     struct Copy: Equatable { var headline: String; var detail: String; var cta: String; var finePrint: String }
 
     static let benefits = ["No ads, ever", "Sync your garden with iCloud", "Share it with your family"]
+    /// On a Mac there are no ads, so "No ads, ever" is not offered as a benefit.
+    static func benefits(isMac: Bool) -> [String] { isMac ? benefits.filter { $0 != "No ads, ever" } : benefits }
 
     static func make(plan: PlusPlan, displayPrice: String, trialEligible: Bool) -> Copy {
         // Apple's 24-hour rule and where to cancel, as the store listing says it (not the app's own Settings).
@@ -248,6 +250,8 @@ enum ParentalGate {
 enum PlusEntry {
     static let grownUps = "For grown-ups"
     static let introLine = "WordFlora is complete without Plus. Plus removes ads for grown-up players and syncs the garden with iCloud."
+    /// On a Mac there are no ads to remove, so the copy says only what Plus does there.
+    static let introLineMac = "WordFlora is complete without Plus. Plus syncs the garden with iCloud."
 
     /// Once Plus is on, every age sees the same row: it says so (the owner could not tell after buying).
     static let isOn = "WordFlora Plus is on"
@@ -256,9 +260,12 @@ enum PlusEntry {
     /// Restore purchases and, for a live subscription, Manage subscription. The rows keep their own grown-up gates.
     static let purchasesTitle = "Purchases"
 
-    static func rowTitle(ageBand: AgeBand?, hasPlus: Bool = false) -> String {
+    static func rowTitle(ageBand: AgeBand?, hasPlus: Bool = false, isMac: Bool = AppPlatform.isMac) -> String {
         if hasPlus { return isOn }
-        return ParentalGate.isRequired(ageBand: ageBand) ? PlusPlan.groupName : "Remove ads and sync with iCloud"
+        if ParentalGate.isRequired(ageBand: ageBand) { return PlusPlan.groupName }
+        return isMac ? "Sync your garden with iCloud" : "Remove ads and sync with iCloud"
     }
-    static func intro(ageBand: AgeBand?) -> String? { ParentalGate.isRequired(ageBand: ageBand) ? introLine : nil }
+    static func intro(ageBand: AgeBand?, isMac: Bool = AppPlatform.isMac) -> String? {
+        ParentalGate.isRequired(ageBand: ageBand) ? (isMac ? introLineMac : introLine) : nil
+    }
 }

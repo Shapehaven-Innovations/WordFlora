@@ -9,9 +9,7 @@ enum AppStoreLink {
 /// Spoiler-free sharing (spec sections 3, 18): petals as emoji, never letters; a resting round is shared kindly.
 enum DailyShare {
     static func text(date: Date, calendar: Calendar, solved: Bool, petalsRemaining: Int, maxPetals: Int, helpers: Int, word: String) -> String {
-        let f = DateFormatter()
-        f.calendar = calendar; f.timeZone = calendar.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "MMM d"
-        var lines = ["WordFlora Daily Bloom · \(f.string(from: date))"]
+        var lines = ["WordFlora Daily Bloom · \(dateLine(date: date, calendar: calendar))"]
         if solved {
             let n = max(0, min(maxPetals, petalsRemaining))
             lines.append(String(repeating: "🌸", count: n) + String(repeating: "⚪", count: maxPetals - n) + " \(n)/\(maxPetals) petals")
@@ -20,6 +18,37 @@ enum DailyShare {
         }
         if helpers > 0 { lines.append("🌱 \(helpers) helper\(helpers == 1 ? "" : "s")") }
         return AppStoreLink.appended(to: lines.joined(separator: "\n"))
+    }
+
+    /// "May 28": the date on the text share and the picture.
+    static func dateLine(date: Date, calendar: Calendar) -> String {
+        let f = DateFormatter()
+        f.calendar = calendar; f.timeZone = calendar.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "MMM d"
+        return f.string(from: date)
+    }
+}
+
+/// The Daily Bloom picture (`DailyBloomShareCard`): the date, the petals kept and the helpers, as in the text share.
+/// Nothing here takes the word or a name, so neither can reach the picture or its caption.
+enum DailyBloomCardCopy {
+    static let button = "Share your Daily Bloom"
+    static let header = "WORDFLORA DAILY BLOOM"
+    static let tagline = "Guess words. Grow a garden."
+
+    /// The petals kept, held between 0 and the most a flower has.
+    static func petals(remaining: Int, max maxPetals: Int) -> Int { Swift.max(0, Swift.min(Swift.max(0, maxPetals), remaining)) }
+
+    /// "5 of 8 petals kept".
+    static func petalLine(remaining: Int, max maxPetals: Int) -> String {
+        "\(petals(remaining: remaining, max: maxPetals)) of \(Swift.max(0, maxPetals)) petals kept"
+    }
+
+    /// "1 helper", "2 helpers", or nothing when no help was used.
+    static func helperLine(_ helpers: Int) -> String? { helpers > 0 ? "\(helpers) helper\(helpers == 1 ? "" : "s")" : nil }
+
+    /// "My WordFlora Daily Bloom · May 28".
+    static func caption(date: Date, calendar: Calendar) -> String {
+        "My WordFlora Daily Bloom · \(DailyShare.dateLine(date: date, calendar: calendar))"
     }
 }
 

@@ -12,7 +12,17 @@ final class AppModel {
     let game: GameViewModel
     let bank: WordBank
     var onboarding: OnboardingFlow
-    private(set) var badges = BadgeState(defs: [])
+    private(set) var badges = BadgeState(defs: []) {
+        didSet { if badges != oldValue { gameCenterBadgesChanged() } }
+    }
+    /// Game Center (AppModel+GameCenter). Tests swap in a fake.
+    @ObservationIgnored var gameCenter: GameCenterServing = GameCenterService()
+    /// Signed in to Game Center (Settings' row reads it).
+    var gameCenterSignedIn = false
+    /// What Game Center already accepted this launch, so a sync sends only what moved.
+    @ObservationIgnored var gameCenterReported: [String: Double] = [:]
+    @ObservationIgnored var gameCenterScoresSent: [String: Int] = [:]
+    @ObservationIgnored var gameCenterSyncTask: Task<Void, Never>?
     let entitlements: EntitlementService
     let ads = AdsService()
     /// G4b: the return cue and app-open ad, the native Shed card and the collapsible Garden banner (AppModel+AdFormats).

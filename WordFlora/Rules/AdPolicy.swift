@@ -8,6 +8,12 @@ import Foundation
 
 enum AdTreatment: Equatable { case none, teen, adult }
 
+/// Where the app runs. On a Mac ("Designed for iPad") there are no ads at all: the treatment is `.none`, so no SDK
+/// start, no consent form and no tracking prompt, and the copy drops "remove ads" wording.
+enum AppPlatform {
+    static let isMac = ProcessInfo.processInfo.isiOSAppOnMac
+}
+
 enum BannerSlot: Equatable, CaseIterable { case home, garden }
 
 /// R1, R2, R3 (spec section 2).
@@ -90,6 +96,8 @@ struct AdInputs: Equatable {
     /// subscriptions, the grown-up question): no full-screen ad.
     var sheetUp = false
     /// An empty unit id switches that format off (app open and native have no fallback to another format).
+    /// Running on a Mac: no ads (`AppPlatform.isMac`; tests pass their own).
+    var isMac = AppPlatform.isMac
     var appOpenUnitSet = true
     var nativeUnitSet = true
     var session = AdSessionState()
@@ -126,8 +134,9 @@ enum AdPolicy {
     // MARK: Who sees ads (spec 0.1)
 
     /// The whole safety claim in one function. `AdGate.mayLoadAnyAd` and the ad service read it too.
-    static func treatment(ageBand: AgeBand?, hasPlus: Bool) -> AdTreatment {
-        guard !hasPlus else { return .none }
+    /// On a Mac it is `.none` for everyone (`isMac` is injected so tests can check both).
+    static func treatment(ageBand: AgeBand?, hasPlus: Bool, isMac: Bool = AppPlatform.isMac) -> AdTreatment {
+        guard !hasPlus, !isMac else { return .none }
         switch ageBand {
         case .eighteenPlus: return .adult
         case .thirteenPlus: return .teen
@@ -144,7 +153,7 @@ enum AdPolicy {
     // MARK: Decide
 
     static func decide(_ format: AdFormat, _ i: AdInputs, caps: AdCaps = .current) -> AdDecision {
-        let t = treatment(ageBand: i.ageBand, hasPlus: i.hasPlus)
+        let t = treatment(ageBand: i.ageBand, hasPlus: i.hasPlus, isMac: i.isMac)
         guard t != .none else { return .no(.ageOrPlus) }            // first, before any other input is read
         if let block = commonBlock(format, i) { return .no(block) }
         if let block = formatBlock(format, i, caps: caps) { return .no(block) }
@@ -299,7 +308,7 @@ enum AdPolicy {
     /// day cap, never the visit or full-screen budgets (ruling H7). Teens and adults get the video when `decide` says
     /// yes, else nothing.
     static func path(_ perk: RewardedPerk, _ i: AdInputs, caps: AdCaps = .current) -> PerkPath {
-        let t = treatment(ageBand: i.ageBand, hasPlus: i.hasPlus)
+        let t = treatment(ageBand: i.ageBand, hasPlus: i.hasPlus, isMac: i.isMac)
         if t == .none {
             guard i.entitlementsLoaded, i.onboardingComplete, !i.onPaywall, !i.roundInProgress, !i.session.quietVisit,
                   i.completedSessions >= 1, perkApplies(perk, i),

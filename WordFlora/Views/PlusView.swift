@@ -40,7 +40,7 @@ struct PlusView: View {
                     .accessibilityAddTraits(.isHeader)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(PaywallCopy.benefits, id: \.self) { b in
+                    ForEach(PaywallCopy.benefits(isMac: AppPlatform.isMac), id: \.self) { b in
                         HStack(spacing: 10) {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.successText).accessibilityHidden(true)
                             // Full width beside the tick: a line sized to its own width ("No ads, ever" filled it at
@@ -307,7 +307,7 @@ struct PlusView: View {
             case .success:
                 app.updateSyncFlag()
                 withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8)) {
-                    message = PaywallCopy.justOn(adsWereOn: !ParentalGate.isRequired(ageBand: app.settings.ageBand),
+                    message = PaywallCopy.justOn(adsWereOn: !ParentalGate.isRequired(ageBand: app.settings.ageBand) && !AppPlatform.isMac,
                                                  syncNeedsRestart: app.syncNeedsRestart)
                 }
                 turnedOn += 1

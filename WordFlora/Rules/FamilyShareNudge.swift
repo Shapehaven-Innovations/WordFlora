@@ -39,6 +39,9 @@ enum FamilyShareNudge {
         /// The grown-ups' note (under 13 and unknown age). Written to the grown-up, never to the child.
         static let grownUpLine = "Plus covers the whole family. Grown-ups: turn on Family Sharing in Apple Family settings and everyone in your family gets Plus, ads off, garden synced."
         static let grownUpButton = "About Plus for families"
+        /// On a Mac there are no ads to turn off.
+        static let grownUpLineMac = "Plus covers the whole family. Grown-ups: turn on Family Sharing in Apple Family settings and everyone in your family gets Plus and a synced garden."
+        static func grownUpLine(isMac: Bool) -> String { isMac ? grownUpLineMac : grownUpLine }
         static var all: [String] { [grownUpLine, grownUpButton] }
     }
 }

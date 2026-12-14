@@ -321,7 +321,7 @@ struct HomeView: View {
 
     /// One gentle, dismissible card after a milestone (PlusOfferPolicy decides when).
     private var plusOfferCard: some View {
-        noteCard(icon: "icloud.fill", title: PlusOfferPolicy.Copy.headline, detail: PlusOfferPolicy.Copy.detail,
+        noteCard(icon: "icloud.fill", title: PlusOfferPolicy.Copy.headline, detail: PlusOfferPolicy.Copy.detail(isMac: AppPlatform.isMac),
                  dismissLabel: "Dismiss Plus offer", dismiss: { app.dismissPlusOffer() }) {
             Button { app.dismissPlusOffer(); router.go(.plus) } label: {
                 Text(PlusOfferPolicy.Copy.button).underline()

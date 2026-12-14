@@ -44,6 +44,9 @@ enum PlusOfferPolicy {
     enum Copy {
         static let headline = "Keep your garden safe and in sync on all your devices"
         static let detail = "Your garden is already saved on this phone. WordFlora Plus adds iCloud syncing across your devices, with no ads."
+        /// On a Mac there are no ads to mention.
+        static let detailMac = "Your garden is already saved on this device. WordFlora Plus adds iCloud syncing across your devices."
+        static func detail(isMac: Bool) -> String { isMac ? detailMac : detail }
         static let button = "Learn more"
     }
 }

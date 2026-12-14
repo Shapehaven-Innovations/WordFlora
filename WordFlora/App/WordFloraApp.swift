@@ -296,7 +296,13 @@ struct WordFloraApp: App {
                 .environment(app)
                 .environment(router)
                 .modelContainer(app.container)
-                .onOpenURL { url in app.noteAdLinkLaunch(); if app.onboarding.isComplete { router.open(url) } }
+                // Widget links and the website's universal links (the Daily Bloom only when it is open and not done today).
+                .onOpenURL { url in
+                    app.noteAdLinkLaunch()
+                    if app.onboarding.isComplete {
+                        router.open(url, dailyAvailable: app.isUnlocked(.dailyBloom) && !app.dailyBloomDoneToday)
+                    }
+                }
                 // Plus that arrives while the app is open (Ask to Buy approved, a family share, a code, a refund) sets
                 // the sync flag now, not one launch late.
                 .onChange(of: app.entitlements.state.hasCloudSync) { _, _ in app.updateSyncFlag() }
@@ -306,6 +312,8 @@ struct WordFloraApp: App {
                     if phase == .background || phase == .inactive { app.refreshReminders() }
                     if phase == .background { WidgetCenter.shared.reloadAllTimelines() }      // once per backgrounding
                     if phase == .active { app.refreshFreeDrops(); app.updateAmbience(); app.updateSyncFlag(); app.refreshQuestFromGarden() }
+                    // Game Center: a quiet sign-in only if the player turned it on (never a sheet at launch).
+                    if phase == .active { app.gameCenterSceneActive() }
                     // (Not in UI tests: they set the row's state with -uitest-cloud, whatever the simulator's account.)
                     if phase == .active && !CommandLine.arguments.contains("-uitest") { Task { await app.refreshCloudAccount() } }
                     if phase == .background { SoundPlayer.shared.stopAmbient() }

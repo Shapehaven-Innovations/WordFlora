@@ -77,6 +77,8 @@ struct SettingsView: View {
             Section("Garden") {
                 Toggle("Show everything", isOn: $s.showEverything)
             }
+            // Game Center: 13 and up only, off until turned on here; the sign-in sheet only after this tap.
+            if app.gameCenterAvailable { gameCenterSection }
             Section(PlusEntry.purchasesTitle) {
                 // Once Plus is on the row says so, with the plan ("WordFlora Plus is on · Yearly"), for every age.
                 let state = app.entitlements.state
@@ -138,8 +140,9 @@ struct SettingsView: View {
                         .accessibilityIdentifier("backup-message")
                 }
             }
-            Section("Privacy and ads") {
-                GatedLink("Report an ad", url: Links.reportAd)
+            // On a Mac there are no ads, so the section is only the privacy policy.
+            Section(AppPlatform.isMac ? "Privacy" : "Privacy and ads") {
+                if !AppPlatform.isMac { GatedLink("Report an ad", url: Links.reportAd) }
                 GatedLink("Privacy Policy", url: Links.privacy)
                 if app.ads.privacyOptionsRequired {
                     Button("Ad privacy choices") { Task { await app.ads.presentPrivacyOptions() } }
@@ -221,6 +224,25 @@ struct SettingsView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("settings.cloudSync")
+    }
+
+    private var gameCenterSection: some View {
+        Section(GameCenterPolicy.Copy.section) {
+            Toggle(GameCenterPolicy.Copy.toggle, isOn: Binding(get: { app.settings.gameCenterOn }, set: { app.setGameCenter($0) }))
+                .accessibilityIdentifier("settings.gameCenter")
+            if app.settings.gameCenterOn {
+                if app.gameCenterSignedIn {
+                    Button { app.openGameCenter() } label: { Label(GameCenterPolicy.Copy.open, systemImage: "gamecontroller") }
+                        .accessibilityIdentifier("settings.gameCenterOpen")
+                    Text(GameCenterPolicy.Copy.signedIn).font(Theme.font(.footnote)).foregroundStyle(Color.secondaryText)
+                } else {
+                    Button { app.signInToGameCenter() } label: { Label(GameCenterPolicy.Copy.signIn, systemImage: "person.crop.circle") }
+                        .accessibilityIdentifier("settings.gameCenterSignIn")
+                    Text(GameCenterPolicy.Copy.notSignedIn).font(Theme.font(.footnote)).foregroundStyle(Color.secondaryText)
+                }
+            }
+            Text(GameCenterPolicy.Copy.footer).font(Theme.font(.footnote)).foregroundStyle(Color.secondaryText)
+        }
     }
 
     private func openSeasons() {
