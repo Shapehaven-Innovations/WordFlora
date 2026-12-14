@@ -80,7 +80,7 @@ enum AppOpenFlow {
             j.entitlementsLoaded = true
             j.hasPlus = false
         }
-        guard AdPolicy.treatment(ageBand: j.ageBand, hasPlus: j.hasPlus) != .none else { return .none(.ageOrPlus) }
+        guard AdPolicy.treatment(ageBand: j.ageBand, hasPlus: j.hasPlus, isMac: j.isMac) != .none else { return .none(.ageOrPlus) }
         if screen.onboarding { return .none(.onboarding) }
         if screen.tutorial || screen.blockedRoute { return .none(.puzzle) }
         if screen.sheetUp { return .none(.sheetUp) }
@@ -164,7 +164,7 @@ enum NativeAdRules {
     /// What the Shed does when it appears.
     static func onShedAppear(_ i: AdInputs, cached: NativeAdSlot?, videoDroppedThisVisit: Bool, loading: Bool,
                              caps: AdCaps = .current) -> Step {
-        guard AdPolicy.treatment(ageBand: i.ageBand, hasPlus: i.hasPlus) != .none else { return .nothing(.ageOrPlus, dropCached: true) }
+        guard AdPolicy.treatment(ageBand: i.ageBand, hasPlus: i.hasPlus, isMac: i.isMac) != .none else { return .nothing(.ageOrPlus, dropCached: true) }
         if let cached, isFresh(cached, now: i.now, caps: caps) {
             guard mayDisplay(hasVideo: cached.hasVideo, calm: i.calm, reduceMotion: i.reduceMotion) else { return .nothing(.calm, dropCached: true) }
             return mayShowCached(i, caps: caps) ? .show : .nothing(.notApplicable, dropCached: false)

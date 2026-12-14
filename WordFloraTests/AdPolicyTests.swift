@@ -463,4 +463,44 @@ final class AdPolicyTests: XCTestCase {
         XCTAssertEqual(AdCaps.debugOverrides(arguments: []), AdCaps())
         #endif
     }
+
+    // MARK: Mac ("Designed for iPad")
+
+    /// On a Mac nobody sees an ad: the treatment is none for every band, every format says no, and perks are free.
+    func testMacGetsNoAdsForAnyBandOrFormat() {
+        for band in Self.bands {
+            XCTAssertEqual(AdPolicy.treatment(ageBand: band, hasPlus: false, isMac: true), .none)
+            var i = Self.permissive(band)
+            i.isMac = true
+            for f in Self.formats { XCTAssertEqual(decide(f, i), .no(.ageOrPlus), "\(String(describing: band)) \(f)") }
+            for perk in RewardedPerk.allCases {
+                if case .ad = AdPolicy.path(perk, i, caps: AdCaps()) { XCTFail("no rewarded video on a Mac: \(perk)") }
+            }
+        }
+        XCTAssertEqual(AdPolicy.treatment(ageBand: .eighteenPlus, hasPlus: false, isMac: false), .adult, "iPhone and iPad unchanged")
+        XCTAssertEqual(AdPolicy.treatment(ageBand: .thirteenPlus, hasPlus: false, isMac: false), .teen)
+    }
+
+    /// The tests run on the simulator, which is not a Mac: the default reads the real platform.
+    func testPlatformDefaultIsNotMacOnTheSimulator() {
+        XCTAssertFalse(AppPlatform.isMac)
+        XCTAssertFalse(AdInputs(ageBand: .eighteenPlus, now: Self.noon).isMac)
+    }
+
+    /// No "remove ads" wording on a Mac: Plus is described by what it does there.
+    func testMacCopyDropsAdWording() {
+        let mac = [PlusEntry.rowTitle(ageBand: .eighteenPlus, isMac: true), PlusEntry.intro(ageBand: nil, isMac: true) ?? "",
+                   PlusOfferPolicy.Copy.detail(isMac: true), FamilyShareNudge.Copy.grownUpLine(isMac: true)]
+            + PaywallCopy.benefits(isMac: true)
+        for line in mac {
+            XCTAssertNil(line.range(of: #"\bads?\b"#, options: [.regularExpression, .caseInsensitive]), line)
+            XCTAssertEqual(CopySafety.check(line), [], line)
+        }
+        XCTAssertEqual(PaywallCopy.benefits(isMac: true), ["Sync your garden with iCloud", "Share it with your family"])
+        XCTAssertEqual(PaywallCopy.benefits(isMac: false), PaywallCopy.benefits)
+        XCTAssertEqual(PlusEntry.rowTitle(ageBand: .eighteenPlus, isMac: false), "Remove ads and sync with iCloud")
+        XCTAssertEqual(PlusEntry.intro(ageBand: nil, isMac: false), PlusEntry.introLine)
+        XCTAssertEqual(PlusOfferPolicy.Copy.detail(isMac: false), PlusOfferPolicy.Copy.detail)
+        XCTAssertEqual(FamilyShareNudge.Copy.grownUpLine(isMac: false), FamilyShareNudge.Copy.grownUpLine)
+    }
 }

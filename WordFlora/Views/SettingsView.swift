@@ -138,8 +138,9 @@ struct SettingsView: View {
                         .accessibilityIdentifier("backup-message")
                 }
             }
-            Section("Privacy and ads") {
-                GatedLink("Report an ad", url: Links.reportAd)
+            // On a Mac there are no ads, so the section is only the privacy policy.
+            Section(AppPlatform.isMac ? "Privacy" : "Privacy and ads") {
+                if !AppPlatform.isMac { GatedLink("Report an ad", url: Links.reportAd) }
                 GatedLink("Privacy Policy", url: Links.privacy)
                 if app.ads.privacyOptionsRequired {
                     Button("Ad privacy choices") { Task { await app.ads.presentPrivacyOptions() } }
