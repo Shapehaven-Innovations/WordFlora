@@ -668,3 +668,15 @@ final class PuzzleContrastTests: XCTestCase {
         XCTAssertNotEqual(PuzzleInk.ringFill(dark: false), 0xE8A838, "light: not the flower centre's gold")
     }
 }
+
+/// A hardware keyboard on iPad and Mac: which key presses guess a letter.
+@MainActor
+final class HardwareKeyTests: XCTestCase {
+    func testLettersGuessOnlyWhileTheRoundIsPlayingAndUncovered() {
+        XCTAssertEqual(GameView.keyGuess("a", playing: true, covered: false), "A")
+        XCTAssertEqual(GameView.keyGuess("Q", playing: true, covered: false), "Q")
+        XCTAssertNil(GameView.keyGuess("a", playing: false, covered: false), "no guess after the round ends")
+        XCTAssertNil(GameView.keyGuess("a", playing: true, covered: true), "no guess under a card")
+        for key in ["1", " ", "", "\r", "ab", "-"] { XCTAssertNil(GameView.keyGuess(key, playing: true, covered: false), key) }
+    }
+}

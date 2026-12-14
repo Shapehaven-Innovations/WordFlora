@@ -46,6 +46,8 @@ struct GameView: View {
     /// VoiceOver hears "Speed bloom is on" once per visit to the game, never a running count.
     @State private var announcedSpeedBloom = false
     @Environment(\.scenePhase) private var scenePhase
+    /// The round holds keyboard focus so a hardware keyboard works without a tap first.
+    @FocusState private var keyboardFocused: Bool
 
     private var vm: GameViewModel { app.game }
     /// Every card over the round is modal (rest, break, resting, rested and the win): only the flower shows, dimmed,
@@ -110,9 +112,14 @@ struct GameView: View {
             .readableColumn(Space.readableGame)
             // The resting and break cards are modal: the dimmed round behind them is hidden from VoiceOver.
             .accessibilityHidden(cardIsModal || app.shownBadge != nil)
+            // A hardware keyboard (iPad, Mac) guesses at once: the round takes keyboard focus as it appears and again
+            // whenever a card closes, so no tap on the screen comes first. Key-down only, so a held key is one guess.
             .focusable()
-            .onKeyPress { press in
-                guard let ch = press.characters.uppercased().first, ch.isLetter, vm.phase == .playing, !cardIsModal else { return .ignored }
+            .focused($keyboardFocused)
+            .defaultFocus($keyboardFocused, true)
+            .focusEffectDisabled()
+            .onKeyPress(phases: .down) { press in
+                guard let ch = Self.keyGuess(press.characters, playing: vm.phase == .playing, covered: cardIsModal) else { return .ignored }
                 tap(ch); return .handled
             }
 
@@ -125,6 +132,7 @@ struct GameView: View {
         }
         .onAppear {
             app.beginSitting()
+            focusRound()
             guard !started else { return }
             started = true
             vm.soundEnabled = app.settings.soundOn
@@ -146,7 +154,10 @@ struct GameView: View {
             announcedSpeedBloom = true
             AccessibilityNotification.Announcement(SpeedBloomCopy.voiceOverOn).post()
         }
+        // Back to the round when a card or a badge moment closes, or a new word starts.
+        .onChange(of: cardIsModal || app.shownBadge != nil) { _, covered in if !covered { focusRound() } }
         .onChange(of: vm.phase) { _, phase in
+            if phase == .playing { focusRound() }
             if phase == .won || phase == .rested {
                 // Badges earned this round wait for the round's card to close, then pop at the root.
                 app.pauseBadgeMoments(.round, true)
@@ -671,8 +682,20 @@ struct GameView: View {
         }
     }
 
+    /// The letter a hardware key press guesses: one letter, upper-cased, only while the round is playing and no card
+    /// covers it.
+    static func keyGuess(_ characters: String, playing: Bool, covered: Bool) -> Character? {
+        guard playing, !covered, characters.count == 1, let ch = characters.uppercased().first, ch.isLetter else { return nil }
+        return ch
+    }
+
     static func tutorialEntry(in bank: WordBank) -> WordEntry {
         bank.entries.first { $0.id == "l1-seed" } ?? bank.entries.first { $0.level == 1 && $0.kind == .vocab } ?? bank.entries[0]
+    }
+
+    /// Focus set while the view is still being laid out is dropped, so it is set on the next turn of the run loop.
+    private func focusRound() {
+        DispatchQueue.main.async { keyboardFocused = true }
     }
 
     private func closeWinCard() {
