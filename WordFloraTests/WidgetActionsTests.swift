@@ -276,5 +276,38 @@ final class WidgetActionsTests: XCTestCase {
         r.open(URL(string: "wordflora://unknown")!)
         XCTAssertTrue(r.path.isEmpty)                                    // unknown links just land on Home
     }
+
+    // MARK: universal links (shapehaveninnovations.com/wordflora)
+    func testUniversalLinksOpenHomeOrTheDailyBloom() {
+        let r = GameRouter()
+        for host in ["shapehaveninnovations.com", "www.shapehaveninnovations.com", "WWW.ShapeHavenInnovations.com"] {
+            r.go(.garden)
+            r.open(URL(string: "https://\(host)/wordflora")!)
+            XCTAssertTrue(r.path.isEmpty, "\(host): /wordflora lands on Home")
+            r.open(URL(string: "https://\(host)/wordflora/daily")!, dailyAvailable: true)
+            XCTAssertEqual(r.path, [.game(daily: true, level: nil)], host)
+            r.open(URL(string: "https://\(host)/wordflora/daily/")!, dailyAvailable: false)
+            XCTAssertTrue(r.path.isEmpty, "\(host): locked or done today lands on Home")
+        }
+        r.open(URL(string: "https://shapehaveninnovations.com/wordflora/")!)
+        XCTAssertTrue(r.path.isEmpty)
+        r.open(URL(string: "https://shapehaveninnovations.com/wordflora/unknown")!, dailyAvailable: true)
+        XCTAssertTrue(r.path.isEmpty, "other pages under /wordflora land on Home")
+    }
+
+    func testUniversalLinksIgnoreOtherHostsAndPaths() {
+        let r = GameRouter()
+        r.go(.garden)
+        for link in ["https://example.com/wordflora/daily", "https://shapehaveninnovations.com/", "https://shapehaveninnovations.com/other/daily",
+                     "http://shapehaveninnovations.com/wordflora/daily", "https://shapehaveninnovations.com.evil.com/wordflora/daily"] {
+            r.open(URL(string: link)!, dailyAvailable: true)
+            XCTAssertEqual(r.path, [.garden], link)
+        }
+    }
+
+    /// The share link stays the App Store link (the web link waits for the site's association file to be live).
+    func testSharesStillUseTheAppStoreLink() {
+        XCTAssertEqual(AppStoreLink.url, "https://apps.apple.com/app/id6677005015")
+    }
 }
 

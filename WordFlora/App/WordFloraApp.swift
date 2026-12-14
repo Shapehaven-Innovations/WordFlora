@@ -296,7 +296,13 @@ struct WordFloraApp: App {
                 .environment(app)
                 .environment(router)
                 .modelContainer(app.container)
-                .onOpenURL { url in app.noteAdLinkLaunch(); if app.onboarding.isComplete { router.open(url) } }
+                // Widget links and the website's universal links (the Daily Bloom only when it is open and not done today).
+                .onOpenURL { url in
+                    app.noteAdLinkLaunch()
+                    if app.onboarding.isComplete {
+                        router.open(url, dailyAvailable: app.isUnlocked(.dailyBloom) && !app.dailyBloomDoneToday)
+                    }
+                }
                 // Plus that arrives while the app is open (Ask to Buy approved, a family share, a code, a refund) sets
                 // the sync flag now, not one launch late.
                 .onChange(of: app.entitlements.state.hasCloudSync) { _, _ in app.updateSyncFlag() }
