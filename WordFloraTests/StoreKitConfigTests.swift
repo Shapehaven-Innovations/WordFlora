@@ -13,6 +13,8 @@ final class StoreKitConfigTests: XCTestCase {
         session.disableDialogs = true
         // Session settings persist in the simulator's store between tests: start every test without Ask to Buy.
         session.askToBuyEnabled = false
+        session.billingGracePeriodIsEnabled = false
+        session.shouldEnterBillingRetryOnRenewal = false
         session.clearTransactions()
     }
 
@@ -58,6 +60,26 @@ final class StoreKitConfigTests: XCTestCase {
             await svc.refresh()
         }
         XCTAssertFalse(svc.state.hasPlus)
+    }
+
+    /// The delivered transaction is enough on its own: no waiting for Apple's list.
+    func testADeliveredPurchaseCountsAtOnce() async throws {
+        let svc = EntitlementService(startListening: false)
+        let bought = try await session.buyProduct(identifier: "plus_monthly")
+        await svc.refresh(delivered: bought)
+        XCTAssertTrue(svc.state.hasPlus)
+    }
+
+    /// A renewal the App Store could not charge keeps Plus on through the billing grace period.
+    func testAFailedRenewalKeepsPlusOnInGrace() async throws {
+        session.billingGracePeriodIsEnabled = true
+        session.shouldEnterBillingRetryOnRenewal = true
+        let svc = EntitlementService(startListening: false)
+        try await session.buyProduct(identifier: "plus_monthly")
+        try await waitFor(svc) { $0.hasPlus }
+        try session.forceRenewalOfSubscription(productIdentifier: "plus_monthly")
+        try await waitFor(svc) { $0.inGracePeriod }
+        XCTAssertTrue(svc.state.inGracePeriod); XCTAssertTrue(svc.state.hasPlus)
     }
 
     func testTrialEligibilityIsReportedForNewSubscribers() async throws {

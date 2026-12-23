@@ -37,7 +37,7 @@ final class EntitlementService {
             for await update in Transaction.updates {
                 guard case .verified(let t) = update else { continue }
                 await t.finish()
-                await self?.refresh()
+                await self?.refresh(delivered: t)
             }
         }
         Task { [weak self] in await self?.refresh(); await self?.loadPackProducts() }
@@ -76,22 +76,39 @@ final class EntitlementService {
         }
     }
 
-    func refresh() async {
+    /// Reads Apple's list of current transactions, plus one that was just `delivered` (a purchase, renewal or refund),
+    /// which the list can take a moment to show. Pass only a verified transaction.
+    func refresh(delivered: Transaction? = nil) async {
         // Non-consumables (Plus Forever, bought or family-shared) arrive here too, so restore needs nothing extra.
-        var entries = [EntitlementState.Entry]()
+        var entries = [EntitlementState.Entry](), listed = [EntitlementState.Record]()
         for await result in Transaction.currentEntitlements {
             guard case .verified(let t) = result else { continue }
-            // Renewal info tells a subscription that will renew from one whose auto-renew is already off.
-            var willAutoRenew: Bool?
-            if t.productType == .autoRenewable, let status = await t.subscriptionStatus,
-               case .verified(let info) = status.renewalInfo {
-                willAutoRenew = info.willAutoRenew
-            }
-            entries.append(.init(productID: t.productID, revoked: t.revocationDate != nil, expiresAt: t.expirationDate,
-                                 willAutoRenew: willAutoRenew))
+            entries.append(await Self.entry(for: t))
+            listed.append(Self.record(of: t))
         }
-        state = EntitlementState(entries: entries, now: .now)
+        var counted: EntitlementState.Entry?
+        // A plan that was upgraded to another one no longer counts, even before its own end date.
+        if let t = delivered, !t.isUpgraded, EntitlementState.deliveryCounts(Self.record(of: t), listed: listed) {
+            counted = await Self.entry(for: t)
+        }
+        state = EntitlementState(entries: EntitlementState.merging(entries, delivered: counted), now: .now)
         hasLoaded = true
+    }
+
+    private static func record(of t: Transaction) -> EntitlementState.Record {
+        .init(id: t.id, productID: t.productID, purchasedAt: t.purchaseDate, revoked: t.revocationDate != nil)
+    }
+
+    private static func entry(for t: Transaction) async -> EntitlementState.Entry {
+        var entry = EntitlementState.Entry(productID: t.productID, revoked: t.revocationDate != nil, expiresAt: t.expirationDate)
+        // Renewal info tells a subscription that will renew from one whose auto-renew is already off, and how long Plus
+        // stays on while the App Store retries a failed payment.
+        if t.productType == .autoRenewable, let status = await t.subscriptionStatus,
+           case .verified(let info) = status.renewalInfo {
+            entry.willAutoRenew = info.willAutoRenew
+            entry.graceEndsAt = info.gracePeriodExpirationDate
+        }
+        return entry
     }
 
     func product(for choice: PlusChoice) -> Product? {
@@ -134,9 +151,9 @@ final class EntitlementService {
             case .success(let verification):
                 guard case .verified(let t) = verification else { return .failed }
                 await t.finish()
-                await refresh()
+                await refresh(delivered: t)
                 // Never report success while Plus is still off: StoreKit can take a moment to publish the entitlement.
-                for _ in 0..<10 where !isLive(choice) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh() }
+                for _ in 0..<10 where !isLive(choice) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh(delivered: t) }
                 return isLive(choice) ? .success : .pending
             case .pending: return Self.outcome(storeKitPending: true)   // Ask to Buy: the listener finishes it when approved
             case .userCancelled: return .cancelled
@@ -193,8 +210,8 @@ final class EntitlementService {
             case .success(let verification):
                 guard case .verified(let t) = verification else { return .failed }
                 await t.finish()
-                await refresh()
-                for _ in 0..<10 where !ownsPack(id) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh() }
+                await refresh(delivered: t)
+                for _ in 0..<10 where !ownsPack(id) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh(delivered: t) }
                 return ownsPack(id) ? .success : .pending
             case .pending: return Self.outcome(storeKitPending: true)
             case .userCancelled: return .cancelled

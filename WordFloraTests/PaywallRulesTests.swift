@@ -346,6 +346,83 @@ final class PaywallRulesTests: XCTestCase {
             XCTAssertEqual(CopySafety.check(line), [], line)
         }
     }
+
+    // MARK: Grace period and delivered transactions
+
+    func testGracePeriodKeepsPlusUntilItEnds() {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        func state(graceFor s: TimeInterval?) -> EntitlementState {
+            EntitlementState(entries: [.init(productID: "plus_yearly", expiresAt: now.addingTimeInterval(-60),
+                                             graceEndsAt: s.map { now.addingTimeInterval($0) })], now: now)
+        }
+        XCTAssertTrue(state(graceFor: 3600).hasPlus); XCTAssertTrue(state(graceFor: 3600).inGracePeriod)
+        XCTAssertFalse(state(graceFor: -1).hasPlus); XCTAssertFalse(state(graceFor: nil).hasPlus)
+        XCTAssertEqual(PaywallCopy.graceLine, "The App Store couldn't renew your plan. Check your payment details. Plus is still on.")
+        XCTAssertEqual(CopySafety.check(PaywallCopy.graceLine), [])
+        XCTAssertTrue(PaywallCopy.all.contains(PaywallCopy.graceLine))
+    }
+
+    func testOnlyAnUnpaidPlanIsInGrace() {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let unpaid = EntitlementState.Entry(productID: "plus_monthly", expiresAt: now.addingTimeInterval(-60),
+                                            graceEndsAt: now.addingTimeInterval(3600))
+        let paid = EntitlementState.Entry(productID: "plus_yearly", expiresAt: now.addingTimeInterval(86_400))
+        XCTAssertFalse(EntitlementState(entries: [paid], now: now).inGracePeriod)
+        XCTAssertFalse(EntitlementState(entries: [unpaid, paid], now: now).inGracePeriod, "a paid plan needs no payment line")
+        XCTAssertFalse(EntitlementState(entries: [.init(productID: "plus_lifetime")], now: now).inGracePeriod)
+    }
+
+    func testTheActiveCardNeverShowsAPastDate() {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let past = now.addingTimeInterval(-5 * 86_400), future = now.addingTimeInterval(5 * 86_400)
+        func line(_ entries: [EntitlementState.Entry], readAt: Date? = nil) -> String {
+            PaywallCopy.activeLine(EntitlementState(entries: entries, now: readAt ?? now), now: now)
+        }
+        XCTAssertEqual(line([.init(productID: "plus_yearly", expiresAt: past, graceEndsAt: future)]), PaywallCopy.graceLine)
+        XCTAssertEqual(line([.init(productID: "plus_yearly", expiresAt: future)]),
+                       PaywallCopy.planLine(plan: .yearly, renews: true, endsAt: future))
+        // Read while the plan was paid, shown after its date passed with the app still open.
+        XCTAssertEqual(line([.init(productID: "plus_yearly", expiresAt: past)], readAt: past.addingTimeInterval(-60)), "Yearly plan")
+        XCTAssertEqual(line([.init(productID: "plus_lifetime"), .init(productID: "plus_yearly", expiresAt: past, graceEndsAt: future)]),
+                       PaywallCopy.ownedLifetimeDetail)
+        // Plus Forever beside a cancelled plan in grace: the day it ends is the grace period's.
+        let both = EntitlementState(entries: [.init(productID: "plus_lifetime"),
+                                              .init(productID: "plus_yearly", expiresAt: past, graceEndsAt: future, willAutoRenew: false)], now: now)
+        XCTAssertEqual(both.subscriptionEndsBesideLifetime, future)
+    }
+
+    func testADeliveredTransactionCountsBeforeAppleListsIt() {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let bought = EntitlementState.merging([], delivered: .init(productID: "plus_lifetime"))
+        XCTAssertTrue(EntitlementState(entries: bought, now: now).hasLifetime)
+        let refunded = EntitlementState.merging([.init(productID: "plus_lifetime")],
+                                                delivered: .init(productID: "plus_lifetime", revoked: true))
+        XCTAssertEqual(refunded.count, 1); XCTAssertFalse(EntitlementState(entries: refunded, now: now).hasPlus)
+        let pack = EntitlementState.Entry(productID: "pack_frost_lantern")
+        XCTAssertEqual(EntitlementState.merging([pack], delivered: nil), [pack])
+    }
+
+    /// A late notice about an old renewal or refund must not switch off Plus for someone still paying.
+    func testOnlyADeliveryThatIsNotOutOfDateCounts() {
+        let start = Date(timeIntervalSince1970: 2_000_000_000)
+        func record(_ id: UInt64, day: Double, revoked: Bool = false, product: String = "plus_monthly") -> EntitlementState.Record {
+            .init(id: id, productID: product, purchasedAt: start.addingTimeInterval(day * 86_400), revoked: revoked)
+        }
+        let old = record(1, day: 0), current = record(2, day: 30), next = record(3, day: 60)
+        func counts(_ delivered: EntitlementState.Record, _ listed: [EntitlementState.Record]) -> Bool {
+            EntitlementState.deliveryCounts(delivered, listed: listed)
+        }
+        XCTAssertFalse(counts(old, [current]), "an old renewal after the new one")
+        XCTAssertTrue(counts(next, [current]), "a renewal Apple does not list yet")
+        XCTAssertTrue(counts(current, [current]))
+        XCTAssertTrue(counts(record(2, day: 30, revoked: true), [current]), "a refund of the current transaction")
+        XCTAssertFalse(counts(record(1, day: 0, revoked: true), [current]), "a refund of an older transaction")
+        XCTAssertFalse(counts(record(3, day: 60, revoked: true), [current]), "a refund of any other transaction")
+        XCTAssertTrue(counts(current, [])); XCTAssertTrue(counts(record(2, day: 30, revoked: true), []))
+        XCTAssertTrue(counts(old, [record(9, day: 90, product: "plus_lifetime")]), "another product never matters")
+        // Bought and family-shared copies both listed: a refund of one leaves the other.
+        XCTAssertFalse(counts(record(2, day: 30, revoked: true), [current, record(8, day: 10)]))
+    }
 }
 
 /// What App Review reads from the built app: export compliance and the privacy manifest.

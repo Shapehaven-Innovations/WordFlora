@@ -240,9 +240,8 @@ struct PlusView: View {
                     .font(Theme.font(.headline)).foregroundStyle(Color.successText)
                     .fixedSize(horizontal: false, vertical: true)
                 // Which plan, and until when ("Yearly plan · renews Nov 7, 2027"); Plus Forever: "Paid once. No renewals."
-                Text(lifetime ? PaywallCopy.ownedLifetimeDetail
-                              : PaywallCopy.planLine(plan: store.state.activePlan ?? .yearly, renews: store.state.subscriptionRenews,
-                                                     endsAt: store.state.subscriptionEndsAt))
+                // In the grace period, a line about the payment instead of the date.
+                Text(PaywallCopy.activeLine(store.state, now: .now))
                     .font(Theme.font(.callout)).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("plus.planLine")
                 // Apple never cancels a subscription when Plus Forever is bought, so say it plainly.

@@ -40,8 +40,12 @@ struct EntitlementState: Equatable {
     var ownedPacks: Set<String> { PackCatalog.owned(activeProductIDs: activeProductIDs) }
     /// False once every live subscription has auto-renew turned off (StoreKit's renewal info). Unknown counts as on.
     var subscriptionRenews = true
-    /// When the live subscription's current period ends (the latest one, if there are two).
+    /// When the live subscription stops counting: the end of its paid period, or of its grace period (the latest one,
+    /// if there are two).
     var subscriptionEndsAt: Date?
+    /// The App Store could not charge the renewal and is trying again; Plus stays on meanwhile. False when another live
+    /// subscription is paid.
+    var inGracePeriod = false
     /// Someone who owns Plus Forever and still has a subscription that will renew is paying twice; the page says so.
     /// With auto-renew already off nothing more is charged, so the page only says when the subscription ends.
     var paysTwice: Bool { hasLifetime && hasActiveSubscription && subscriptionRenews }
@@ -61,28 +65,58 @@ struct EntitlementState: Equatable {
         var productID: String
         var revoked = false
         var expiresAt: Date?
+        /// The end of the billing grace period, when a renewal could not be charged.
+        var graceEndsAt: Date? = nil
         /// A subscription's renewal info `willAutoRenew`; nil when unknown (and for non-consumables).
         var willAutoRenew: Bool? = nil
+
+        /// When a subscription stops counting: its paid period, or the grace period after it.
+        var countsUntil: Date? { expiresAt.map { max($0, graceEndsAt ?? $0) } }
     }
 
-    /// Plus from the player's current transactions: refunded or revoked ones never count, an expired subscription
-    /// does not count, and Plus Forever never expires.
+    /// The listed entries with a just-delivered one in place of any for the same product.
+    static func merging(_ entries: [Entry], delivered: Entry?) -> [Entry] {
+        guard let delivered else { return entries }
+        return entries.filter { $0.productID != delivered.productID } + [delivered]
+    }
+
+    /// What tells one transaction from another when a delivered one meets Apple's list.
+    struct Record: Equatable {
+        var id: UInt64
+        var productID: String
+        var purchasedAt: Date
+        var revoked = false
+    }
+
+    /// Whether a delivered transaction may replace what is listed for its product. An older one never does, and a refund
+    /// only does when it is of the listed transaction itself: a late notice about an old renewal must not turn Plus off
+    /// for someone still paying. With nothing listed, it always counts.
+    static func deliveryCounts(_ delivered: Record, listed: [Record]) -> Bool {
+        listed.filter { $0.productID == delivered.productID }.allSatisfy {
+            delivered.revoked ? $0.id == delivered.id : $0.purchasedAt <= delivered.purchasedAt
+        }
+    }
+
+    /// Plus from the player's current transactions: refunded or revoked ones never count, a subscription counts until
+    /// its paid period and any grace period are over, and Plus Forever never expires.
     init(entries: [Entry], now: Date) {
         var ids = Set<String>()
-        var renews = false, anySub = false
+        var renews = false, anySub = false, anyPaid = false
         var ends: Date?
         for e in entries where !e.revoked {
-            if e.productID != PlusPlan.lifetimeID, let end = e.expiresAt, end <= now { continue }
+            if e.productID != PlusPlan.lifetimeID, let end = e.countsUntil, end <= now { continue }
             ids.insert(e.productID)
             if PlusPlan.allProductIDs.contains(e.productID) {
                 anySub = true
                 if e.willAutoRenew != false { renews = true }
-                if let end = e.expiresAt { ends = max(ends ?? end, end) }
+                if e.expiresAt.map({ $0 > now }) ?? true { anyPaid = true }
+                if let end = e.countsUntil { ends = max(ends ?? end, end) }
             }
         }
         self.activeProductIDs = ids
         self.subscriptionRenews = anySub ? renews : true
         self.subscriptionEndsAt = ends
+        self.inGracePeriod = anySub && !anyPaid
     }
 }
 
@@ -152,6 +186,18 @@ enum PaywallCopy {
         return renews ? "\(name) · renews \(day)" : "\(name) · ends \(day). Auto-renew is off."
     }
 
+    /// A renewal the App Store could not charge, during the grace period.
+    static let graceLine = "The App Store couldn't renew your plan. Check your payment details. Plus is still on."
+
+    /// The active card's line under its title. Never a date that has passed: the grace line in the grace period, and the
+    /// plan's name alone when its date went by with the app still open.
+    static func activeLine(_ state: EntitlementState, now: Date) -> String {
+        if state.hasLifetime { return ownedLifetimeDetail }
+        if state.inGracePeriod { return graceLine }
+        return planLine(plan: state.activePlan ?? .yearly, renews: state.subscriptionRenews,
+                        endsAt: state.subscriptionEndsAt.flatMap { $0 > now ? $0 : nil })
+    }
+
     /// The Settings row's short plan name beside "WordFlora Plus is on". Plus Forever wins.
     static func planShort(_ state: EntitlementState) -> String? {
         if state.hasLifetime { return "Forever" }
@@ -203,7 +249,7 @@ enum PaywallCopy {
         [lifetimeLine, lifetime(displayPrice: "$34.99").finePrint, lifetime(displayPrice: "").cta, redeem,
          ownedLifetime, ownedLifetimeDetail, paysTwice, subscriptionEnds(on: "December 1, 2026"), cancelSubscription,
          renewal, trialCTA, priceLine("$12.99", choice: .yearly), priceLine("$3.99", choice: .monthly),
-         priceLine("$34.99", choice: .lifetime), loadFailed, tryAgain, loadingPrices, ownedSubscription,
+         priceLine("$34.99", choice: .lifetime), loadFailed, tryAgain, loadingPrices, ownedSubscription, graceLine,
          restore, pendingSlow, awaitingApproval, failed, restoredOn, restoredNone, restoreFailed, PlusEntry.isOn, PlusEntry.purchasesTitle, "Yearly", "Monthly", "Forever",
          justOn(adsWereOn: true, syncNeedsRestart: true), justOn(adsWereOn: true, syncNeedsRestart: false),
          justOn(adsWereOn: false, syncNeedsRestart: true), justOn(adsWereOn: false, syncNeedsRestart: false),
