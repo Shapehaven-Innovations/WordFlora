@@ -187,12 +187,20 @@ struct PlusView: View {
 
     /// A subscriber can swap to the one-time purchase. Shown only with a price; their Plus works either way.
     private func ownForGoodButton(_ price: String) -> some View {
-        Button { ask(then: .purchase) } label: {
-            Text(busy ? "One moment…" : PaywallCopy.ownForGood(price)).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
+        VStack(spacing: 8) {
+            Button { ask(then: .purchase) } label: {
+                Text(busy ? "One moment…" : PaywallCopy.ownForGood(price)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
+            }
+            .buttonStyle(SecondaryButtonStyle()).disabled(busy)
+            .accessibilityIdentifier("plus.ownForGood")
+            if store.state.saysPlanGoesOnBeforeBuying {
+                Text(PaywallCopy.beforeOwnForGood).font(Theme.font(.caption)).foregroundStyle(Color.secondaryText)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("plus.beforeOwnForGood")
+            }
         }
-        .buttonStyle(SecondaryButtonStyle()).disabled(busy)
-        .accessibilityIdentifier("plus.ownForGood")
     }
 
     private var activeCard: some View {

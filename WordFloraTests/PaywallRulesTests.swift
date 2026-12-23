@@ -270,6 +270,27 @@ final class PaywallRulesTests: XCTestCase {
                        "Your subscription ends on December 1, 2026 and will not renew. Your one-time Plus keeps going after that.")
     }
 
+    /// Before a subscriber buys Plus once: told that it does not stop their plan, only while the plan will renew.
+    func testASubscriberIsToldBeforeBuyingOnceOnlyWhileThePlanRenews() {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let end = now.addingTimeInterval(20 * 86_400)
+        func says(_ entries: [EntitlementState.Entry]) -> Bool { EntitlementState(entries: entries, now: now).saysPlanGoesOnBeforeBuying }
+        for id in ["plus_yearly", "plus_monthly"] {
+            XCTAssertTrue(says([.init(productID: id, expiresAt: end, willAutoRenew: true)]))
+            XCTAssertTrue(says([.init(productID: id, expiresAt: end, willAutoRenew: nil)]), "unknown counts as renewing")
+            XCTAssertFalse(says([.init(productID: id, expiresAt: end, willAutoRenew: false)]), "auto-renew is already off")
+        }
+        XCTAssertTrue(says([.init(productID: "plus_yearly", expiresAt: now.addingTimeInterval(-60), graceEndsAt: end, willAutoRenew: true)]),
+                      "in the grace period the App Store still tries to charge")
+        XCTAssertFalse(says([]), "a free player has no plan to cancel")
+        XCTAssertFalse(says([.init(productID: "plus_lifetime")]))
+        XCTAssertFalse(says([.init(productID: "plus_lifetime"), .init(productID: "plus_yearly", expiresAt: end, willAutoRenew: true)]),
+                       "already bought: the paysTwice note says it")
+        XCTAssertEqual(PaywallCopy.beforeOwnForGood,
+                       "Buying Plus once doesn't stop your subscription. Cancel it too, so you aren't charged twice.")
+        XCTAssertTrue(PaywallCopy.all.contains(PaywallCopy.beforeOwnForGood))
+    }
+
     func testLifetimeBeatsAnExpiredSubscription() {
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let s = EntitlementState(entries: [.init(productID: "plus_monthly", expiresAt: now.addingTimeInterval(-60)),

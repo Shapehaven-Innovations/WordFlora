@@ -1149,7 +1149,7 @@ final class ParentalGateLinkUITests: XCTestCase {
     }
 
     private enum FamilyCopy {
-        static let line = "Plus covers the whole family. Grown-ups: turn on Family Sharing in Apple Family settings and everyone in your family gets Plus, ads off, garden synced."
+        static let line = "Plus covers the whole family. Grown-ups: turn on Family Sharing in Apple Family settings and everyone in your family gets Plus and a synced garden."
     }
 
     func testAdultsSeeTheSameLinksWithNoGateOnScreen() {
@@ -1302,10 +1302,28 @@ final class PlusPageUITests: XCTestCase {
         XCTAssertEqual(app.buttons["plus.ownForGood"].label, "Keep Plus for good: $7.99 once")
         XCTAssertFalse(app.buttons["plus.buy"].exists)
         XCTAssertFalse(app.staticTexts["plus.paysTwice"].exists, "nothing bought once yet, so no note")
+        let note = app.staticTexts["plus.beforeOwnForGood"]
+        XCTAssertEqual(note.label, "Buying Plus once doesn't stop your subscription. Cancel it too, so you aren't charged twice.")
+        XCTAssertGreaterThanOrEqual(note.frame.minY, app.buttons["plus.ownForGood"].frame.maxY, "right under the button")
         audit("plus-subscriber")
         let manage = app.buttons["Manage subscription"]
         scrollTo(manage)
         XCTAssertTrue(manage.isHittable)
+        app.terminate()
+
+        // At the largest text size the button and the line under it fit on one screen, whole.
+        openPlus(["-uitest-plus"], size: "AccessibilityXXXL")
+        let window = app.windows.firstMatch, button = app.buttons["plus.ownForGood"]
+        let bottom = window.frame.maxY - 40
+        for _ in 0..<20 where !(note.exists && note.frame.maxY <= bottom) {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)),
+                       withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertLessThanOrEqual(note.frame.maxY, bottom)
+        XCTAssertGreaterThanOrEqual(button.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertGreaterThanOrEqual(note.frame.minX, window.frame.minX); XCTAssertLessThanOrEqual(note.frame.maxX, window.frame.maxX)
+        shot("plus-subscriber-largest")
     }
 
     func testOwnersSeeThankYouAndNoOffer() {
@@ -1336,6 +1354,7 @@ final class PlusPageUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["You have WordFlora Plus"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["plus.paysTwice"].exists)
         XCTAssertFalse(app.buttons["Cancel the subscription"].exists)
+        XCTAssertFalse(app.staticTexts["plus.beforeOwnForGood"].exists)
         let line = app.staticTexts["plus.subscriptionEnds"]
         XCTAssertTrue(line.exists)
         XCTAssertTrue(line.label.hasPrefix("Your subscription ends on "), line.label)

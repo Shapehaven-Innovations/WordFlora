@@ -44,6 +44,10 @@ struct EntitlementState: Equatable {
         hasLifetime && hasActiveSubscription && !subscriptionRenews ? subscriptionEndsAt : nil
     }
 
+    /// Before a subscriber buys Plus once, the page says that it does not stop their plan. Only while the plan will
+    /// renew: with auto-renew already off nothing more is charged.
+    var saysPlanGoesOnBeforeBuying: Bool { !hasLifetime && hasActiveSubscription && subscriptionRenews }
+
     init(activeProductIDs: Set<String> = [], subscriptionRenews: Bool = true, subscriptionEndsAt: Date? = nil) {
         self.activeProductIDs = activeProductIDs
         self.subscriptionRenews = subscriptionRenews
@@ -219,6 +223,8 @@ enum PaywallCopy {
 
     /// A subscriber's way to the one-time purchase, under their active card.
     static func ownForGood(_ price: String) -> String { "Keep Plus for good: \(price) once" }
+    /// Under that button, while the plan will renew (`EntitlementState.saysPlanGoesOnBeforeBuying`).
+    static let beforeOwnForGood = "Buying Plus once doesn't stop your subscription. Cancel it too, so you aren't charged twice."
     /// Right after a subscriber bought it: Plus was already on, so "Plus is on. Ads are off." would be no news.
     static let nowForGood = "Plus is yours for good."
 
@@ -237,7 +243,7 @@ enum PaywallCopy {
     static var all: [String] {
         let offer = lifetime(displayPrice: "$7.99")
         return benefits(seesAds: true) + [offer.headline, offer.price, offer.cta, offer.finePrint,
-         lifetimeLine, ownForGood("$7.99"), nowForGood, redeem,
+         lifetimeLine, ownForGood("$7.99"), beforeOwnForGood, nowForGood, redeem,
          ownedLifetime, ownedLifetimeDetail, paysTwice, subscriptionEnds(on: "December 1, 2026"), cancelSubscription,
          loadFailed, tryAgain, loadingPrice, graceLine,
          restore, pendingSlow, awaitingApproval, failed, restoredOn, restoredNone, restoreFailed,
