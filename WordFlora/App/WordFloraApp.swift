@@ -106,9 +106,9 @@ struct WordFloraApp: App {
         if uiTesting && args.contains("-uitest-plus") {
             model.entitlements.debugForce(EntitlementState(activeProductIDs: ["plus_yearly"]))
         }
-        // The Plus page with the local StoreKit file's prices, whatever the simulator's store returns.
+        // The Plus page with the local StoreKit file's price, whatever the simulator's store returns.
         if uiTesting && args.contains("-uitest-prices") {
-            model.entitlements.debugPreviewPrices(UITestPrices.local)
+            model.entitlements.debugPreviewPrice(UITestPrices.plus)
             model.entitlements.debugPreviewPackPrices(UITestPrices.packs)       // the pack is "offered": its surfaces show
         }
         // The store answers slowly: the Plus page's loading state (no prices yet, no button, a spinner).
@@ -136,7 +136,7 @@ struct WordFloraApp: App {
             for p in model.plants() where p.earnedCount > 0 { p.potId = String(id) }
             try? model.context.save()
         }
-        // Plus Forever owned, alone or beside a subscription that is still renewing (the "charged twice" note).
+        // The one-time Plus owned, alone or beside a subscription that is still renewing (the "charged twice" note).
         if uiTesting && args.contains("-uitest-plus-forever") {
             model.entitlements.debugForce(EntitlementState(activeProductIDs: [PlusPlan.lifetimeID]))
         }
@@ -147,7 +147,7 @@ struct WordFloraApp: App {
         if uiTesting && args.contains("-uitest-family-note-seen") {
             model.settings.familyNudgeShownAt = Date.now.addingTimeInterval(-2 * 86_400)
         }
-        // Plus Forever beside a subscription whose auto-renew is already off (it ends in 20 days): the end-date line.
+        // The one-time Plus beside a subscription whose auto-renew is already off (it ends in 20 days): the end-date line.
         if uiTesting && args.contains("-uitest-plus-ending") {
             model.entitlements.debugForce(EntitlementState(activeProductIDs: [PlusPlan.lifetimeID, "plus_yearly"],
                                                            subscriptionRenews: false,
@@ -332,9 +332,8 @@ struct WordFloraApp: App {
 }
 
 /// `-uitest-prices`: the prices in `Config/WordFlora.storekit` (StoreKitConfigTests checks they match). UI tests launch
-/// the app outside the StoreKit test environment, where the store may return no products or only some.
+/// the app outside the StoreKit test environment, where the store may return no products.
 enum UITestPrices {
-    static let local: [PlusChoice: Decimal] = [.yearly: Decimal(string: "12.99")!, .monthly: Decimal(string: "3.99")!,
-                                               .lifetime: Decimal(string: "34.99")!]
+    static let plus = Decimal(string: "7.99")!
     static let packs: [String: Decimal] = [PackCatalog.frostLanternId: Decimal(string: "2.99")!]
 }

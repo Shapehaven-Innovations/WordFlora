@@ -343,7 +343,7 @@ final class WordFloraUITests: XCTestCase {
         shot("plant-large-collapsed")
     }
 
-    func testPaywallShowsBothPlansHonestlyAndSubscriberStateHidesThem() {
+    func testPaywallOpensFromSettings() {
         launch()
         app.buttons["Settings"].tap()
         scrollTo(app.buttons["Remove ads and sync with iCloud"])
@@ -353,7 +353,7 @@ final class WordFloraUITests: XCTestCase {
         shot("paywall")
     }
 
-    func testSubscriberSeesThankYouNotPlans() {
+    func testSubscriberSeesThankYouNotTheOffer() {
         app.launchArguments = ["-uitest", "-uitest-onboarded", "-uitest-plus"]
         app.launch()
         app.buttons["Settings"].tap()
@@ -361,7 +361,7 @@ final class WordFloraUITests: XCTestCase {
         scrollTo(app.buttons["settings.plus"])
         app.buttons["settings.plus"].tap()
         XCTAssertTrue(app.staticTexts["You have WordFlora Plus"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Subscribe"].exists)
+        XCTAssertFalse(app.buttons["plus.buy"].exists)
     }
 
     func testShedAndBadgesOpenWhenEverythingIsShown() {
@@ -1082,7 +1082,10 @@ final class ParentalGateLinkUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.staticTexts["plus.grownUpsIntro"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["plus.grownUpsIntro"].label.hasPrefix("WordFlora is complete without Plus."))
+        XCTAssertFalse(app.staticTexts["No ads, ever"].exists, "ads are not named to a player who never sees any")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label MATCHES[c] '.*\\\\bads?\\\\b.*'")).firstMatch.exists)
         shot("plus-grown-ups")
+        app.swipeUp(); sleep(1)            // the links start under the home indicator, where a tap goes to the system
         expectGateThenCancel(after: app.buttons["Terms of Use"])
         // No subscription, so nothing to manage: the link only shows with a live subscription (the paysTwice
         // "Cancel the subscription" button, behind the gate too, is checked with the owned states).
@@ -1090,22 +1093,23 @@ final class ParentalGateLinkUITests: XCTestCase {
         expectGateThenCancel(after: app.buttons["plus.redeem"])
     }
 
-    /// Plus Forever is a purchase like the plans: a young player's tap on its buy button asks a grown-up first.
-    func testUnder13PlusForeverAndCodesAskAGrownUpFirst() {
-        // `-uitest-prices`: the page shows the local config's three prices, whatever the simulator's store returns.
-        app.launchArguments = ["-uitest", "-uitest-onboarded", "-uitest-prices", "-uitest-age=under13"]
-        app.launch()
-        app.buttons["Settings"].tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        let row = app.buttons["settings.plus"]
-        scrollTo(row); row.tap()
-        let lifetime = app.buttons["plus.lifetime"]
-        XCTAssertTrue(lifetime.waitForExistence(timeout: 8))
-        scrollTo(lifetime); lifetime.tap()
-        let buy = app.buttons["Buy Plus Forever"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 3))
-        expectGateThenCancel(after: buy)
-        expectGateThenCancel(after: app.buttons["Redeem a code"])
+    /// A young player's tap on the buy button or on Redeem a code asks a grown-up first; so does a young subscriber's
+    /// tap on the one-time purchase.
+    func testUnder13PlusPurchaseAndCodesAskAGrownUpFirst() {
+        // `-uitest-prices`: the page shows the local config's price, whatever the simulator's store returns.
+        for (extra, id) in [([String](), "plus.buy"), (["-uitest-plus"], "plus.ownForGood")] {
+            app.launchArguments = ["-uitest", "-uitest-onboarded", "-uitest-prices", "-uitest-age=under13"] + extra
+            app.launch()
+            app.buttons["Settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+            let row = app.buttons["settings.plus"]
+            scrollTo(row); row.tap()
+            let buy = app.buttons[id]
+            XCTAssertTrue(buy.waitForExistence(timeout: 8), id)
+            expectGateThenCancel(after: buy)
+            expectGateThenCancel(after: app.buttons["Redeem a code"])
+            app.terminate()
+        }
     }
 
     /// Under 13: the Family Sharing note is for the grown-up, inside "For grown-ups" in Settings only; its button asks
@@ -1163,9 +1167,9 @@ final class ParentalGateLinkUITests: XCTestCase {
     }
 }
 
-/// Plus Forever and Redeem a code on the Plus page: the third row under the two plans (never the default), the
-/// owned states, the "charged twice" note, and the full audit at the default size and AX XXXL.
-final class PlusForeverUITests: XCTestCase {
+/// The Plus page: one card with the one-time purchase and Redeem a code, the subscriber and owner states, the "charged
+/// twice" note, and the full audit at the default size and AX XXXL.
+final class PlusPageUITests: XCTestCase {
     let app = XCUIApplication()
     override func setUpWithError() throws { continueAfterFailure = false }
 
@@ -1229,35 +1233,33 @@ final class PlusForeverUITests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
     }
 
-    func testPlusForeverIsTheThirdRowAndYearlyStaysTheDefault() {
-        openPlus()
-        let lifetime = app.buttons["plus.lifetime"]
-        XCTAssertTrue(lifetime.waitForExistence(timeout: 8))
-        XCTAssertTrue(lifetime.label.contains("Plus Forever"), lifetime.label)
-        // The card lost its sentence in the Plus pass (Fable delta): it reads "Plus Forever, <price> once".
-        XCTAssertTrue(lifetime.label.contains("once"), lifetime.label)
-        XCTAssertFalse(lifetime.isSelected, "Plus Forever is never the default")
-        let yearly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Yearly'")).firstMatch
-        let monthly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Monthly'")).firstMatch
-        XCTAssertTrue(yearly.isSelected, "Yearly stays the default")
-        // iPhone and the accessibility sizes stack the cards; the iPad row (PlusView `row`) puts them side by side.
-        if lifetime.frame.minX > monthly.frame.minX + 1 {
-            XCTAssertLessThan(yearly.frame.minX, monthly.frame.minX)
-            XCTAssertLessThan(monthly.frame.minX, lifetime.frame.minX, "Plus Forever sits right of Yearly and Monthly in the iPad row")
-        } else {
-            XCTAssertLessThan(yearly.frame.minY, monthly.frame.minY)
-            XCTAssertLessThan(monthly.frame.minY, lifetime.frame.minY, "Plus Forever sits under Yearly and Monthly")
+    private static let pots = ["plus.pot.honeyStripe", "plus.pot.moonlit", "plus.pot.meadow"]
+    private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// No plan, trial or savings wording anywhere on the page.
+    private func expectNoSubscriptionOffer(line: UInt = #line) {
+        for words in ["Yearly", "Monthly", "trial", "days free", "a year", "a month", "save ", "Subscribe", "Forever"] {
+            XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch.exists, words, line: line)
         }
-        XCTAssertFalse(lifetime.label.lowercased().contains("best"), "no badge on Plus Forever")
-        scrollTo(lifetime); lifetime.tap()
-        XCTAssertTrue(lifetime.isSelected)
-        let buy = app.buttons["Buy Plus Forever"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 3))
-        let fine = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'One payment of'")).firstMatch
-        XCTAssertTrue(fine.exists); XCTAssertTrue(fine.label.hasSuffix("No renewals."), fine.label)
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'renews automatically'")).firstMatch.exists,
-                       "no renewal wording while Plus Forever is picked")
-        shot("plus-three-rows")
+    }
+
+    func testThePlusPageOffersOnePurchase() {
+        openPlus()
+        XCTAssertEqual(app.staticTexts["plus.price"].label, "$7.99 once")
+        let buy = app.buttons["plus.buy"]
+        scrollTo(buy)
+        XCTAssertEqual(buy.label, "Get WordFlora Plus")
+        XCTAssertEqual(app.buttons.matching(identifier: "plus.buy").count, 1)
+        XCTAssertEqual(app.staticTexts["plus.finePrint"].label,
+                       "One payment of $7.99. Pay once, keep Plus on this Apple ID. No renewals.")
+        for b in ["No ads, ever", "Three Plus pots for your plants", "Sync your garden with iCloud", "Share it with your family"] {
+            XCTAssertTrue(app.staticTexts[b].exists, b)
+        }
+        XCTAssertEqual(Self.pots.map { element($0).label }, ["Honey stripe pot", "Moonlit pot", "Meadow pot"])
+        expectNoSubscriptionOffer()
+        XCTAssertFalse(app.buttons["Manage subscription"].exists, "nothing to manage")
+        XCTAssertFalse(app.buttons["Restore purchases"].exists, "Restore purchases is in Settings only")
+        shot("plus-offer")
         let redeem = app.buttons["Redeem a code"]
         scrollTo(redeem)
         XCTAssertTrue(redeem.exists && redeem.isHittable)
@@ -1265,54 +1267,61 @@ final class PlusForeverUITests: XCTestCase {
         shot("plus-redeem-row")
     }
 
-    /// At the default size all three rows are on the first screen, so the audit sees them unscrolled. Redeem a code is
-    /// audited unscrolled on the owner screens below, where it is on the first screen.
-    func testThePlusPagePassesTheAuditWithThreeRows() {
+    /// At the default size the price and the button are on the first screen, so the audit sees them unscrolled. Redeem a
+    /// code is audited unscrolled on the owner screens below, where it is on the first screen.
+    func testThePlusPagePassesTheAudit() {
         openPlus()
-        let lifetime = app.buttons["plus.lifetime"]
-        XCTAssertTrue(lifetime.waitForExistence(timeout: 8))
-        XCTAssertTrue(lifetime.isHittable, "all three rows on the first screen")
-        audit("plus-three-rows")
+        let buy = app.buttons["plus.buy"]
+        XCTAssertTrue(buy.waitForExistence(timeout: 8))
+        XCTAssertTrue(buy.isHittable, "the button is on the first screen")
+        audit("plus-offer")
     }
 
-    /// At AX XXXL: the top of the page passes the audit, and every row and Redeem a code is reachable, tappable and
-    /// inside the screen's width (the old side-by-side price pushed the cards off the left edge here).
+    /// At AX XXXL: the top of the page passes the audit, and every pot, the price, the button and Redeem a code are
+    /// reachable and inside the screen's width.
     func testThePlusPagePassesTheAuditAtAccessibilityXXXL() {
         openPlus(size: "AccessibilityXXXL")
         audit("plus-axxxl-top")
         let screen = app.windows.firstMatch.frame
-        for (id, name) in [("Yearly", "yearly"), ("Monthly", "monthly")] {
-            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", id)).firstMatch
-            scrollTo(row)
-            XCTAssertTrue(row.isHittable, id)
-            XCTAssertGreaterThanOrEqual(row.frame.minX, screen.minX, "\(id) stays on screen")
-            XCTAssertLessThanOrEqual(row.frame.maxX, screen.maxX, "\(id) stays on screen")
-            shot("plus-axxxl-\(name)")
+        for id in Self.pots + ["plus.price", "plus.buy", "plus.redeem"] {
+            let e = element(id)
+            scrollTo(e)
+            XCTAssertTrue(e.isHittable, id)
+            XCTAssertGreaterThanOrEqual(e.frame.minX, screen.minX, "\(id) stays on screen")
+            XCTAssertLessThanOrEqual(e.frame.maxX, screen.maxX, "\(id) stays on screen")
+            shot("plus-axxxl-\(id)")
         }
-        let lifetime = app.buttons["plus.lifetime"]
-        scrollTo(lifetime)
-        XCTAssertTrue(lifetime.isHittable)
-        XCTAssertGreaterThanOrEqual(lifetime.frame.minX, screen.minX); XCTAssertLessThanOrEqual(lifetime.frame.maxX, screen.maxX)
-        shot("plus-three-rows-axxxl")
-        let redeem = app.buttons["Redeem a code"]
-        scrollTo(redeem)
-        XCTAssertTrue(redeem.isHittable)
-        XCTAssertGreaterThanOrEqual(redeem.frame.height, 43.99)
-        shot("plus-redeem-axxxl")
+        XCTAssertGreaterThanOrEqual(app.buttons["plus.redeem"].frame.height, 43.99)
     }
 
-    func testPlusForeverOwnersSeeThankYouAndNoPlans() {
+    /// Someone who already subscribes keeps their plan's line and Manage subscription, and may buy Plus once instead.
+    func testSubscribersSeeTheirPlanAndMayKeepPlusForGood() {
+        openPlus(["-uitest-plus"])
+        XCTAssertTrue(app.staticTexts["You have WordFlora Plus"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["plus.planLine"].label, "Yearly plan")
+        XCTAssertEqual(app.buttons["plus.ownForGood"].label, "Keep Plus for good: $7.99 once")
+        XCTAssertFalse(app.buttons["plus.buy"].exists)
+        XCTAssertFalse(app.staticTexts["plus.paysTwice"].exists, "nothing bought once yet, so no note")
+        audit("plus-subscriber")
+        let manage = app.buttons["Manage subscription"]
+        scrollTo(manage)
+        XCTAssertTrue(manage.isHittable)
+    }
+
+    func testOwnersSeeThankYouAndNoOffer() {
         openPlus(["-uitest-plus-forever"])
-        XCTAssertTrue(app.staticTexts["You have Plus Forever"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["plus.lifetime"].exists)
-        XCTAssertFalse(app.buttons["Subscribe"].exists)
+        XCTAssertTrue(app.staticTexts["You have WordFlora Plus"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["plus.planLine"].label, "Paid once. No renewals.")
+        XCTAssertFalse(app.buttons["plus.buy"].exists)
+        XCTAssertFalse(app.buttons["plus.ownForGood"].exists)
+        XCTAssertFalse(app.buttons["Manage subscription"].exists)
         XCTAssertFalse(app.staticTexts["plus.paysTwice"].exists, "no subscription, so no note")
-        audit("plus-forever-owned")
+        audit("plus-owned")
     }
 
     func testOwnersWithASubscriptionAreToldToCancelIt() {
         openPlus(["-uitest-plus-twice"])
-        XCTAssertTrue(app.staticTexts["You have Plus Forever"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["You have WordFlora Plus"].waitForExistence(timeout: 5))
         let note = app.staticTexts["plus.paysTwice"]
         XCTAssertTrue(note.exists)
         XCTAssertEqual(note.label, "You still have a subscription. Cancel it so you aren't charged twice.")
@@ -1324,7 +1333,7 @@ final class PlusForeverUITests: XCTestCase {
     /// Auto-renew already off: no "charged twice" note and no cancel button, just when the subscription ends.
     func testOwnersWhoseSubscriptionWillNotRenewSeeOnlyTheEndDate() {
         openPlus(["-uitest-plus-ending"])
-        XCTAssertTrue(app.staticTexts["You have Plus Forever"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["You have WordFlora Plus"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["plus.paysTwice"].exists)
         XCTAssertFalse(app.buttons["Cancel the subscription"].exists)
         let line = app.staticTexts["plus.subscriptionEnds"]

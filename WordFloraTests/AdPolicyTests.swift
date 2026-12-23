@@ -489,17 +489,14 @@ final class AdPolicyTests: XCTestCase {
 
     /// No "remove ads" wording on a Mac: Plus is described by what it does there.
     func testMacCopyDropsAdWording() {
-        let mac = [PlusEntry.rowTitle(ageBand: .eighteenPlus, isMac: true), PlusEntry.intro(ageBand: nil, isMac: true) ?? "",
+        let mac = [PlusEntry.rowTitle(ageBand: .eighteenPlus, isMac: true), PlusEntry.intro(ageBand: nil) ?? "",
                    PlusOfferPolicy.Copy.detail(isMac: true), FamilyShareNudge.Copy.grownUpLine(isMac: true)]
-            + PaywallCopy.benefits(isMac: true)
+            + PaywallCopy.benefits(seesAds: PlusEntry.seesAds(ageBand: .eighteenPlus, isMac: true))
         for line in mac {
             XCTAssertNil(line.range(of: #"\bads?\b"#, options: [.regularExpression, .caseInsensitive]), line)
             XCTAssertEqual(CopySafety.check(line), [], line)
         }
-        XCTAssertEqual(PaywallCopy.benefits(isMac: true), ["Sync your garden with iCloud", "Share it with your family"])
-        XCTAssertEqual(PaywallCopy.benefits(isMac: false), PaywallCopy.benefits)
         XCTAssertEqual(PlusEntry.rowTitle(ageBand: .eighteenPlus, isMac: false), "Remove ads and sync with iCloud")
-        XCTAssertEqual(PlusEntry.intro(ageBand: nil, isMac: false), PlusEntry.introLine)
         XCTAssertEqual(PlusOfferPolicy.Copy.detail(isMac: false), PlusOfferPolicy.Copy.detail)
         XCTAssertEqual(FamilyShareNudge.Copy.grownUpLine(isMac: false), FamilyShareNudge.Copy.grownUpLine)
     }

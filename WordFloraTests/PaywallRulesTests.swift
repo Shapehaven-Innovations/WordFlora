@@ -22,50 +22,7 @@ final class PaywallRulesTests: XCTestCase {
         XCTAssertEqual(PlusPlan.groupName, "WordFlora Plus")
     }
 
-    // MARK: pricing maths
-    func testYearlySavingsAndPerMonthPrice() {
-        XCTAssertEqual(PaywallMath.savingsPercent(yearly: 12.99, monthly: 3.99), 73)
-        XCTAssertEqual(PaywallMath.perMonth(yearly: 12.99), 1.08)
-        XCTAssertEqual(PaywallMath.savingsPercent(yearly: 0, monthly: 0), 0)       // never divide by zero
-    }
-
-    // MARK: copy
-    func testTrialWordingOnlyWhenEligibleAndOnlyForYearly() {
-        let eligible = PaywallCopy.make(plan: .yearly, displayPrice: "$12.99", trialEligible: true)
-        XCTAssertEqual(eligible.cta, "Start 3\u{2011}day free trial", "a non-breaking hyphen keeps 3-day together")
-        XCTAssertTrue(eligible.finePrint.contains("then $12.99 per year"))
-
-        let notEligible = PaywallCopy.make(plan: .yearly, displayPrice: "$12.99", trialEligible: false)
-        XCTAssertEqual(notEligible.cta, "Subscribe")
-        XCTAssertFalse(notEligible.finePrint.lowercased().contains("free"))
-
-        let monthly = PaywallCopy.make(plan: .monthly, displayPrice: "$3.99", trialEligible: true)
-        XCTAssertEqual(monthly.cta, "Subscribe")
-        XCTAssertFalse(monthly.finePrint.lowercased().contains("free"))
-        XCTAssertTrue(monthly.finePrint.contains("$3.99 per month"))
-    }
-
-    func testFinePrintStatesRenewalAndHowToCancel() {
-        for plan in [PlusPlan.yearly, .monthly] {
-            let c = PaywallCopy.make(plan: plan, displayPrice: "$1.00", trialEligible: false)
-            XCTAssertTrue(c.finePrint.contains("Renews automatically unless cancelled at least 24 hours before the end of the period."), c.finePrint)
-            XCTAssertTrue(c.finePrint.contains("Cancel anytime in your App Store account settings."), c.finePrint)
-        }
-    }
-
     // MARK: text-fit and polish pass (docs/pm/plus-page-review.md)
-
-    /// Trial words need a free-trial introductory offer on the yearly plan; eligibility alone is not enough.
-    func testTrialNeedsAFreeTrialOffer() {
-        XCTAssertFalse(EntitlementService.offersFreeTrial(paymentMode: nil), "no offer")
-        XCTAssertFalse(EntitlementService.offersFreeTrial(paymentMode: .payAsYouGo), "a paid intro offer is not a trial")
-        XCTAssertFalse(EntitlementService.offersFreeTrial(paymentMode: .payUpFront))
-        XCTAssertTrue(EntitlementService.offersFreeTrial(paymentMode: .freeTrial))
-        // With no trial the page says nothing about free days.
-        let none = PaywallCopy.make(choice: .yearly, displayPrice: "$12.99", trialEligible: false)
-        XCTAssertFalse((none.cta + none.finePrint).lowercased().contains("free"))
-        XCTAssertFalse(none.finePrint.contains("3 days"))
-    }
 
     /// StoreKit's pending (Ask to Buy) is its own outcome with its own words; the slow-entitlement wait keeps its line.
     func testAskToBuyIsAwaitingApproval() {
@@ -78,11 +35,9 @@ final class PaywallRulesTests: XCTestCase {
         for line in PackCatalog.Copy.all { XCTAssertEqual(CopySafety.check(line), [], line) }
     }
 
-    func testPricesAreInWords() {
-        XCTAssertEqual(PaywallCopy.priceLine("$12.99", choice: .yearly), "$12.99 a year")
-        XCTAssertEqual(PaywallCopy.priceLine("$3.99", choice: .monthly), "$3.99 a month")
-        XCTAssertEqual(PaywallCopy.priceLine("$34.99", choice: .lifetime), "$34.99 once")
-        for choice in PlusChoice.allCases { XCTAssertFalse(PaywallCopy.priceLine("$1", choice: choice).contains("/")) }
+    func testThePriceIsInWords() {
+        XCTAssertEqual(PaywallCopy.lifetime(displayPrice: "$7.99").price, "$7.99 once")
+        XCTAssertEqual(PaywallCopy.ownForGood("$7.99"), "Keep Plus for good: $7.99 once")
     }
 
     func testRestoreAndPageLines() {
@@ -94,8 +49,8 @@ final class PaywallRulesTests: XCTestCase {
         XCTAssertEqual(PaywallCopy.restoreLine(reached: false, found: true), PaywallCopy.restoredOn)
         XCTAssertEqual(CopySafety.check(PaywallCopy.restoreFailed), [])
         XCTAssertEqual(PaywallCopy.restore, "Restore purchases", "the one Restore button keeps its name")
-        for line in [PaywallCopy.loadFailed, PaywallCopy.tryAgain, PaywallCopy.loadingPrices, PaywallCopy.ownedSubscription,
-                     PaywallCopy.failed, PaywallCopy.renewal, PaywallCopy.trialCTA, PaywallCopy.ownedLifetimeDetail] {
+        for line in [PaywallCopy.loadFailed, PaywallCopy.tryAgain, PaywallCopy.loadingPrice, PaywallCopy.ownedLifetime,
+                     PaywallCopy.failed, PaywallCopy.nowForGood, PaywallCopy.ownForGood("$7.99"), PaywallCopy.ownedLifetimeDetail] {
             XCTAssertTrue(PaywallCopy.all.contains(line), line)
         }
         for line in PaywallCopy.all { XCTAssertEqual(CopySafety.check(line), [], line) }
@@ -131,7 +86,8 @@ final class PaywallRulesTests: XCTestCase {
         }
         XCTAssertEqual(PaywallCopy.planShort(EntitlementState(activeProductIDs: ["plus_yearly"])), "Yearly")
         XCTAssertEqual(PaywallCopy.planShort(EntitlementState(activeProductIDs: ["plus_monthly"])), "Monthly")
-        XCTAssertEqual(PaywallCopy.planShort(EntitlementState(activeProductIDs: ["plus_lifetime", "plus_yearly"])), "Forever", "Plus Forever wins")
+        XCTAssertEqual(PaywallCopy.planShort(EntitlementState(activeProductIDs: ["plus_lifetime"])), "Paid once")
+        XCTAssertEqual(PaywallCopy.planShort(EntitlementState(activeProductIDs: ["plus_lifetime", "plus_yearly"])), "Paid once", "the one-time purchase wins")
         XCTAssertNil(PaywallCopy.planShort(EntitlementState()))
     }
 
@@ -187,18 +143,34 @@ final class PaywallRulesTests: XCTestCase {
     }
 
     func testAllPaywallCopyPassesTheCopyLinter() {
-        for plan in [PlusPlan.yearly, .monthly] {
-            for eligible in [true, false] {
-                let c = PaywallCopy.make(plan: plan, displayPrice: "$9.99", trialEligible: eligible)
-                for text in [c.headline, c.detail, c.cta, c.finePrint] { XCTAssertEqual(CopySafety.check(text), [], text) }
-            }
+        let benefits = PaywallCopy.benefits(seesAds: true)
+        for b in benefits { XCTAssertTrue(PaywallCopy.all.contains(b), b) }
+        for line in PaywallCopy.all {
+            XCTAssertEqual(CopySafety.check(line), [], line)
+            XCTAssertFalse(line.contains("Forever"), line)
+            // Nothing offers a subscription or a trial: only a subscriber's own status lines name a plan.
+            for offer in ["Subscribe", "trial", "days free", "a year", "a month", "Best value"] { XCTAssertFalse(line.contains(offer), line) }
         }
-        for b in PaywallCopy.benefits { XCTAssertEqual(CopySafety.check(b), [], b) }
     }
 
-    func testBenefitsMentionAdFreeAndICloudSync() {
-        let all = PaywallCopy.benefits.joined(separator: " ").lowercased()
-        XCTAssertTrue(all.contains("no ads")); XCTAssertTrue(all.contains("icloud"))
+    func testBenefitsNameAdsOnlyForSomeoneWhoSeesThem() {
+        XCTAssertEqual(PaywallCopy.benefits(seesAds: true),
+                       ["No ads, ever", "Three Plus pots for your plants", "Sync your garden with iCloud", "Share it with your family"])
+        XCTAssertEqual(PaywallCopy.benefits(seesAds: false),
+                       ["Three Plus pots for your plants", "Sync your garden with iCloud", "Share it with your family"])
+        for band: AgeBand? in [.thirteenPlus, .eighteenPlus] {
+            XCTAssertTrue(PlusEntry.seesAds(ageBand: band, isMac: false))
+            XCTAssertFalse(PlusEntry.seesAds(ageBand: band, isMac: true), "no ads on a Mac")
+        }
+        for band: AgeBand? in [.under13, nil] {
+            for mac in [true, false] { XCTAssertFalse(PlusEntry.seesAds(ageBand: band, isMac: mac)) }
+        }
+    }
+
+    /// The page says three and shows the catalog's own Plus pots.
+    func testTheCatalogHasThreePlusPots() {
+        XCTAssertEqual(PotCatalog.all.filter { $0.unlock == .plus }.count, 3)
+        XCTAssertEqual(PotCatalog.plusPots, PotCatalog.all.filter { $0.unlock == .plus })
     }
 
     // MARK: parental gate (under 13)
@@ -241,7 +213,7 @@ final class PaywallRulesTests: XCTestCase {
         for band: AgeBand? in [.under13, nil] {
             XCTAssertEqual(PlusEntry.rowTitle(ageBand: band), "WordFlora Plus")
             XCTAssertEqual(PlusEntry.intro(ageBand: band),
-                           "WordFlora is complete without Plus. Plus removes ads for grown-up players and syncs the garden with iCloud.")
+                           "WordFlora is complete without Plus. Plus syncs the garden with iCloud.", "the page never says ads to them")
         }
         for band: AgeBand? in [.thirteenPlus, .eighteenPlus] {
             XCTAssertEqual(PlusEntry.rowTitle(ageBand: band), "Remove ads and sync with iCloud")
@@ -250,13 +222,13 @@ final class PaywallRulesTests: XCTestCase {
         for line in [PlusEntry.grownUps, PlusEntry.introLine] { XCTAssertEqual(CopySafety.check(line), [], line) }
     }
 
-    // MARK: Plus Forever (lifetime) and codes
+    // MARK: the one-time purchase and codes
     func testLifetimeAloneIsPlusWithNoAdsAndSync() {
         let s = EntitlementState(activeProductIDs: ["plus_lifetime"])
         XCTAssertTrue(s.hasPlus); XCTAssertTrue(s.hasRemoveAds); XCTAssertTrue(s.hasCloudSync)
         XCTAssertTrue(s.hasLifetime); XCTAssertFalse(s.hasActiveSubscription); XCTAssertFalse(s.paysTwice)
         XCTAssertEqual(PlusPlan.lifetimeID, "plus_lifetime")
-        XCTAssertEqual(PlusPlan.lifetimeName, "Plus Forever")
+        XCTAssertEqual(PlusPlan.lifetimeName, "WordFlora Plus")
         XCTAssertFalse(PlusPlan.allProductIDs.contains("plus_lifetime"), "the subscription plans stay subscriptions only")
         XCTAssertEqual(PlusPlan.plusProductIDs, ["plus_yearly", "plus_monthly", "plus_lifetime"])
     }
@@ -290,12 +262,12 @@ final class PaywallRulesTests: XCTestCase {
                                                  .init(productID: "plus_yearly", expiresAt: end, willAutoRenew: false),
                                                  .init(productID: "plus_monthly", expiresAt: later, willAutoRenew: false)], now: now)
         XCTAssertFalse(bothOff.paysTwice); XCTAssertEqual(bothOff.subscriptionEndsBesideLifetime, later)
-        // A subscriber without Plus Forever never sees either line, renewing or not.
+        // A subscriber without the one-time purchase never sees either line, renewing or not.
         let subOnly = EntitlementState(entries: [.init(productID: "plus_yearly", expiresAt: end, willAutoRenew: false)], now: now)
         XCTAssertFalse(subOnly.paysTwice); XCTAssertNil(subOnly.subscriptionEndsBesideLifetime)
         XCTAssertEqual(CopySafety.check(PaywallCopy.subscriptionEnds(on: "December 1, 2026")), [])
         XCTAssertEqual(PaywallCopy.subscriptionEnds(on: "December 1, 2026"),
-                       "Your subscription ends on December 1, 2026 and will not renew. Plus Forever keeps going after that.")
+                       "Your subscription ends on December 1, 2026 and will not renew. Your one-time Plus keeps going after that.")
     }
 
     func testLifetimeBeatsAnExpiredSubscription() {
@@ -314,31 +286,18 @@ final class PaywallRulesTests: XCTestCase {
         let live = EntitlementState(entries: [.init(productID: "plus_yearly", expiresAt: now.addingTimeInterval(86_400)),
                                               .init(productID: "plus_lifetime", revoked: true)], now: now)
         XCTAssertTrue(live.hasPlus); XCTAssertFalse(live.hasLifetime)
-        // Plus Forever has no end date, and a stray date on it never turns it off.
+        // The one-time purchase has no end date, and a stray date on it never turns it off.
         XCTAssertTrue(EntitlementState(entries: [.init(productID: "plus_lifetime", expiresAt: now.addingTimeInterval(-1))], now: now).hasLifetime)
     }
 
-    func testChoicesMapToTheirProductsAndYearlyStaysFirst() {
-        XCTAssertEqual(PlusChoice.allCases, [.yearly, .monthly, .lifetime])
-        XCTAssertEqual(PlusChoice.yearly.productID, "plus_yearly")
-        XCTAssertEqual(PlusChoice.monthly.productID, "plus_monthly")
-        XCTAssertEqual(PlusChoice.lifetime.productID, "plus_lifetime")
-        XCTAssertNil(PlusChoice.lifetime.plan)
-    }
-
     func testLifetimeCopyIsCalmAndHonest() {
-        XCTAssertEqual(PaywallCopy.lifetimeLine, "Pay once, keep Plus on this Apple ID. No renewals.")
-        let c = PaywallCopy.lifetime(displayPrice: "$34.99")
-        XCTAssertEqual(c.headline, "Plus Forever")
-        XCTAssertEqual(c.finePrint, "One payment of $34.99. Pay once, keep Plus on this Apple ID. No renewals.")
-        XCTAssertFalse(c.finePrint.lowercased().contains("free"))
-        XCTAssertFalse(c.finePrint.contains("renews automatically"))
-        XCTAssertEqual(PaywallCopy.make(choice: .lifetime, displayPrice: "$34.99", trialEligible: true), c, "never trial wording")
-        XCTAssertEqual(PaywallCopy.make(choice: .yearly, displayPrice: "$12.99", trialEligible: true),
-                       PaywallCopy.make(plan: .yearly, displayPrice: "$12.99", trialEligible: true))
+        let c = PaywallCopy.lifetime(displayPrice: "$7.99")
+        XCTAssertEqual(c.headline, "WordFlora Plus")
+        XCTAssertEqual(c.cta, "Get WordFlora Plus")
+        XCTAssertEqual(c.finePrint, "One payment of $7.99. Pay once, keep Plus on this Apple ID. No renewals.")
+        XCTAssertEqual(PaywallCopy.ownedLifetime, "You have WordFlora Plus")
         XCTAssertEqual(PaywallCopy.redeem, "Redeem a code")
-        for line in PaywallCopy.all { XCTAssertEqual(CopySafety.check(line), [], line) }
-        for text in [c.headline, c.detail, c.cta] { XCTAssertEqual(CopySafety.check(text), [], text) }
+        for text in [c.headline, c.price, c.cta, c.finePrint] { XCTAssertTrue(PaywallCopy.all.contains(text), text) }
     }
 
     func testGateCopyIsGentle() {
@@ -385,7 +344,7 @@ final class PaywallRulesTests: XCTestCase {
         XCTAssertEqual(line([.init(productID: "plus_yearly", expiresAt: past)], readAt: past.addingTimeInterval(-60)), "Yearly plan")
         XCTAssertEqual(line([.init(productID: "plus_lifetime"), .init(productID: "plus_yearly", expiresAt: past, graceEndsAt: future)]),
                        PaywallCopy.ownedLifetimeDetail)
-        // Plus Forever beside a cancelled plan in grace: the day it ends is the grace period's.
+        // The one-time purchase beside a cancelled plan in grace: the day it ends is the grace period's.
         let both = EntitlementState(entries: [.init(productID: "plus_lifetime"),
                                               .init(productID: "plus_yearly", expiresAt: past, graceEndsAt: future, willAutoRenew: false)], now: now)
         XCTAssertEqual(both.subscriptionEndsBesideLifetime, future)
@@ -427,7 +386,7 @@ final class PaywallRulesTests: XCTestCase {
     // MARK: Deliveries kept until Apple lists them
 
     private let day0 = Date(timeIntervalSince1970: 2_000_000_000)
-    /// A monthly transaction bought on `day` and paid for 30 days (Plus Forever: no end).
+    /// A monthly transaction bought on `day` and paid for 30 days (the one-time purchase: no end).
     private func delivery(_ id: UInt64, day: Double, revoked: Bool = false, product: String = "plus_monthly",
                           graceDays: Double? = nil) -> EntitlementState.Delivery {
         let bought = day0.addingTimeInterval(day * 86_400)

@@ -166,6 +166,9 @@ enum PotCatalog {
 
     // The pick grid and the Shed grid choose their columns from the text size: GridColumns (Theme/Spacing.swift).
 
+    /// The pots that come with WordFlora Plus, as the Plus page shows them.
+    static let plusPots = all.filter { $0.unlock == .plus }
+
     /// Empty (never chosen) and unknown ids are plain blue. Pack pots are found too, so one already on a plant keeps
     /// drawing after the pack is no longer owned.
     static func pot(id: String) -> Pot { all.first { $0.id == id } ?? packPots.first { $0.id == id } ?? plainBlue }

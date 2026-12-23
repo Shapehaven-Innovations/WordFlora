@@ -5,8 +5,6 @@ import UIKit
 struct PlusView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.uiScale) private var uiScale
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var selected: PlusChoice = .yearly
     @State private var busy = false
     @State private var retrying = false
     @State private var message: String?
@@ -40,7 +38,7 @@ struct PlusView: View {
                     .accessibilityAddTraits(.isHeader)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(PaywallCopy.benefits(isMac: AppPlatform.isMac), id: \.self) { b in
+                    ForEach(PaywallCopy.benefits(seesAds: seesAds), id: \.self) { b in
                         HStack(spacing: 10) {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.successText).accessibilityHidden(true)
                             // Full width beside the tick: a line sized to its own width ("No ads, ever" filled it at
@@ -51,11 +49,13 @@ struct PlusView: View {
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
+                plusPots
 
                 if store.state.hasPlus {
                     activeCard.transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
-                } else { plans }
-                // Outside the plans, so a message (a restore that turned Plus on) stays in view when the plans go.
+                    if !store.state.hasLifetime, let price = store.displayPrice { ownForGoodButton(price) }
+                } else { offer }
+                // Outside the offer, so the message that Plus is on stays in view when the offer goes.
                 if let message {
                     Text(message).font(Theme.font(.callout, weight: .semibold)).foregroundStyle(Color.appPrimaryText)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -81,7 +81,7 @@ struct PlusView: View {
             }
             .padding(.horizontal, Space.gutter).padding(.vertical, Space.card).padding(.bottom, Space.section)
             .readableColumn()
-            // The plans give way to the active card with a soft spring (a fade with Reduce Motion).
+            // The offer gives way to the active card with a soft spring (a fade with Reduce Motion).
             .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8), value: store.state.hasPlus)
         }
         .background(Color.appBackground.ignoresSafeArea())
@@ -97,13 +97,56 @@ struct PlusView: View {
         .sensoryFeedback(.success, trigger: turnedOn) { _, _ in app.settings.hapticsOn }
     }
 
+    private var seesAds: Bool { PlusEntry.seesAds(ageBand: app.settings.ageBand) }
     private var reduceMotion: Bool { systemReduceMotion || app.settings.reduceMotionOverride }
 
-    // MARK: Plans
+    // MARK: The pots and the offer
 
-    @ViewBuilder private var plans: some View {
-        // Failed, or loaded with a plan missing (no endless "Loading prices"): the Try again card.
-        if store.loadFailed && !(store.offers(.yearly) && store.offers(.monthly)) {
+    static let potWidth: CGFloat = 56
+
+    /// The Plus pots as they look on a plant, each with its name: three across, one under the other at the
+    /// accessibility sizes.
+    private var plusPots: some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let row = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        let cell = stacked ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
+        return row {
+            ForEach(PotCatalog.plusPots) { pot in
+                cell {
+                    PotArtView(pot: pot, width: Self.potWidth)
+                    Text(pot.name).font(Theme.font(.caption, weight: .semibold)).foregroundStyle(Color.appPrimaryText)
+                        .multilineTextAlignment(stacked ? .leading : .center).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(pot.voiceName) pot")
+                .accessibilityIdentifier("plus.pot.\(pot.id)")
+            }
+        }
+    }
+
+    /// The one purchase: its name, the price and the button in one card. Without a price yet, a spinner and no button
+    /// that does nothing; when the store failed or does not have it, the Try again card.
+    @ViewBuilder private var offer: some View {
+        if let price = store.displayPrice {
+            let copy = PaywallCopy.lifetime(displayPrice: price)
+            offerCard {
+                Text(copy.price).font(Theme.font(.title2, weight: .bold)).foregroundStyle(Color.appPrimaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("plus.price")
+                Button { ask(then: .purchase) } label: {
+                    Text(busy ? "One moment…" : copy.cta).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4).padding(.vertical, 6)
+                }
+                .buttonStyle(PrimaryButtonStyle()).disabled(busy)
+                .accessibilityIdentifier("plus.buy")
+                Text(copy.finePrint).font(Theme.font(.caption)).foregroundStyle(Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("plus.finePrint")
+            }
+        } else if store.loadFailed {
             Card {
                 Text(PaywallCopy.loadFailed).font(Theme.font(.callout)).foregroundStyle(Color.appPrimaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -117,134 +160,59 @@ struct PlusView: View {
             .buttonStyle(SecondaryButtonStyle()).disabled(retrying)
             .accessibilityIdentifier("plus.tryAgain")
         } else {
-            let yearlyPrice = store.price(for: .yearly).map { ($0 as NSDecimalNumber).doubleValue } ?? 0
-            let monthlyPrice = store.price(for: .monthly).map { ($0 as NSDecimalNumber).doubleValue } ?? 0
-            // iPad (regular width): the plans side by side; one under the other on iPhone and at the accessibility sizes.
-            let row = sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
-            (row ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(spacing: 12))) {
-                planCard(.yearly, extra: yearlyPrice > 0 ? yearlyExtra(yearly: yearlyPrice, monthly: monthlyPrice) : nil)
-                planCard(.monthly, extra: nil)
-                // While the store loads every row waits (as the plans do); once it answers without Plus Forever, no row.
-                if store.offers(.lifetime) || !store.offersAnything { lifetimeCard }
-            }
-            // iPad row: the row takes the tallest card's height and every card fills it (the cards stretch inside
-            // `choiceCard`), so the three choices and their circles line up. The iPhone stack is not fixed: unchanged.
-            .fixedSize(horizontal: false, vertical: row)
-            if store.offers(selected) {
-                let price = store.displayPrice(for: selected) ?? ""
-                let copy = PaywallCopy.make(choice: selected, displayPrice: price, trialEligible: store.trialEligible && selected == .yearly)
-                Button { ask(then: .purchase) } label: {
-                    Text(busy ? "One moment…" : copy.cta).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                }
-                .buttonStyle(PrimaryButtonStyle()).disabled(busy)
-                Text(copy.finePrint).font(Theme.font(.caption)).multilineTextAlignment(.center).foregroundStyle(Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("plus.finePrint")
-            } else {
-                // The prices are still on their way: no button that does nothing and no fine print without a price.
+            offerCard {
                 HStack(spacing: 10) {
                     ProgressView().accessibilityHidden(true)
-                    Text(PaywallCopy.loadingPrices).font(Theme.font(.callout, weight: .semibold)).foregroundStyle(Color.appPrimaryText)
+                    Text(PaywallCopy.loadingPrice).font(Theme.font(.callout, weight: .semibold)).foregroundStyle(Color.appPrimaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("plus.loading")
             }
         }
     }
 
-    /// "About $1.08 a month", and "· save 73%" only once the monthly price is known.
-    private func yearlyExtra(yearly: Double, monthly: Double) -> String {
-        let perMonth = "About \(perMonthText(yearly)) a month"
-        return monthly > 0 ? "\(perMonth) · save \(PaywallMath.savingsPercent(yearly: yearly, monthly: monthly))%" : perMonth
-    }
-
-    /// Formatted in the store's own currency, never a hard-coded "$".
-    private func perMonthText(_ yearly: Double) -> String {
-        store.formatted(Decimal(PaywallMath.perMonth(yearly: yearly)), like: .yearly)
-    }
-
-    private func planCard(_ plan: PlusPlan, extra: String?) -> some View {
-        let choice: PlusChoice = plan == .yearly ? .yearly : .monthly
-        let shown = store.displayPrice(for: choice)
-        let copy = PaywallCopy.make(plan: plan, displayPrice: shown ?? "", trialEligible: false)
-        var lines = [(String, Color)]()
-        if plan == .yearly && store.trialEligible { lines.append(("3 days free to start", .successText)) }
-        if let extra { lines.append((extra, .secondaryText)) }
-        return choiceCard(choice, title: copy.headline, badge: plan == .yearly ? copy.detail : nil,
-                          lines: lines, price: shown.map { PaywallCopy.priceLine($0, choice: choice) })
-    }
-
-    /// Plus Forever: the third choice, under the two plans. Same card and type sizes, no badge, never the default.
-    private var lifetimeCard: some View {
-        // "$34.99 once" says it; the fine print under the button carries the full line when it is picked.
-        choiceCard(.lifetime, title: PlusPlan.lifetimeName, badge: nil,
-                   lines: [],
-                   price: store.displayPrice(for: .lifetime).map { PaywallCopy.priceLine($0, choice: .lifetime) })
-            .accessibilityIdentifier("plus.lifetime")
-    }
-
-    /// One layout at every text size: the words and the price stack on the left and wrap, the choice circle sits on
-    /// the right, so nothing is pushed off the screen at the largest accessibility sizes. No price line while loading.
-    private func choiceCard(_ choice: PlusChoice, title: String, badge: String?, lines: [(String, Color)], price: String?) -> some View {
-        let isSelected = selected == choice
-        // iPad row of cards (see the plans row): each card fills the row's height; the badge keeps one line, since the
-        // narrow cards on an 11-inch or mini iPad wrapped "Best value" onto two lines. Compact width: nil, unchanged.
-        let inRow = sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
-        return Button { selected = choice } label: {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    // At accessibility sizes the badge goes on its own line under the headline, so "Yearly" keeps the
-                    // full width and never breaks beside a wrapped badge. Same views, only the stack's axis changes.
-                    let titleRow = dynamicTypeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-                    titleRow {
-                        Text(title).font(Theme.font(.headline)).fixedSize(horizontal: false, vertical: true)
-                        if let badge {
-                            Text(badge).font(Theme.font(.caption, weight: .bold)).foregroundStyle(Color.appPrimaryText)
-                                .fixedSize(horizontal: inRow, vertical: true)
-                                .padding(.horizontal, 8).padding(.vertical, 3).background(Color.appAccent.opacity(0.3), in: RoundedRectangle(cornerRadius: 10))
-                        }
-                    }
-                    ForEach(lines, id: \.0) { line in
-                        Text(line.0).font(Theme.font(.caption)).foregroundStyle(line.1).fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let price {
-                        Text(price).font(Theme.font(.headline)).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // At least 3:1 against the card in both modes (PuzzleInk.blankOutline); the card says "Selected" itself.
-                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(isSelected ? Color.successText : Color.appPrimaryText.opacity(PuzzleInk.blankOutline))
-                    .accessibilityHidden(true)
+    private func offerCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let content = content()
+        return Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(PlusPlan.lifetimeName).font(Theme.font(.headline, weight: .semibold)).foregroundStyle(Color.appPrimaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                content
             }
-            .foregroundStyle(Color.appPrimaryText)
-            .padding(Space.card).frame(maxWidth: .infinity, maxHeight: inRow ? .infinity : nil)
-            .background(Color.appSurface, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius).stroke(isSelected ? Color.successText : Color.appPrimaryText.opacity(0.1), lineWidth: isSelected ? 2 : 1))
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// A subscriber can swap to the one-time purchase. Shown only with a price; their Plus works either way.
+    private func ownForGoodButton(_ price: String) -> some View {
+        Button { ask(then: .purchase) } label: {
+            Text(busy ? "One moment…" : PaywallCopy.ownForGood(price)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
+        }
+        .buttonStyle(SecondaryButtonStyle()).disabled(busy)
+        .accessibilityIdentifier("plus.ownForGood")
     }
 
     private var activeCard: some View {
-        let lifetime = store.state.hasLifetime
-        return Card {
+        Card {
             VStack(alignment: .leading, spacing: 6) {
-                Label(lifetime ? PaywallCopy.ownedLifetime : PaywallCopy.ownedSubscription, systemImage: "sparkles")
-                    .font(Theme.font(.headline)).foregroundStyle(Color.successText)
-                    .fixedSize(horizontal: false, vertical: true)
-                // Which plan, and until when ("Yearly plan · renews Nov 7, 2027"); Plus Forever: "Paid once. No renewals."
+                // The icon goes above the title at the accessibility sizes, so "WordFlora" keeps the card's full width.
+                let title = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+                title {
+                    Image(systemName: "sparkles").accessibilityHidden(true)
+                    Text(PaywallCopy.ownedLifetime).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(Theme.font(.headline)).foregroundStyle(Color.successText)
+                // Which plan, and until when ("Yearly plan · renews Nov 7, 2027"); paid once: "Paid once. No renewals."
                 // In the grace period, a line about the payment instead of the date.
                 Text(PaywallCopy.activeLine(store.state, now: .now))
                     .font(Theme.font(.callout)).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("plus.planLine")
-                // Apple never cancels a subscription when Plus Forever is bought, so say it plainly.
+                // Apple never cancels a subscription when Plus is bought once, so say it plainly.
                 if store.state.paysTwice {
                     Text(PaywallCopy.paysTwice).font(Theme.font(.callout, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
@@ -298,16 +266,17 @@ struct PlusView: View {
 
     private func startPurchase() {
         busy = true; message = nil
+        let subscribed = store.state.hasPlus
         Task {
-            let outcome = await store.purchase(selected)
+            let outcome = await store.purchase()
             busy = false
             switch outcome {
             // Plus is on: one clear moment (the card springs in, a success haptic, a line VoiceOver reads too).
             case .success:
                 app.updateSyncFlag()
                 withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8)) {
-                    message = PaywallCopy.justOn(adsWereOn: !ParentalGate.isRequired(ageBand: app.settings.ageBand) && !AppPlatform.isMac,
-                                                 syncNeedsRestart: app.syncNeedsRestart)
+                    message = subscribed ? PaywallCopy.nowForGood
+                        : PaywallCopy.justOn(adsWereOn: seesAds, syncNeedsRestart: app.syncNeedsRestart)
                 }
                 turnedOn += 1
             case .pending: message = PaywallCopy.pendingSlow

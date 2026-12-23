@@ -133,14 +133,16 @@ final class TextFitScreensUITests: XCTestCase {
             for dark in [false, true] {
                 launch(["-uitest-prices"], size: size, dark: dark)
                 openPlus()
-                XCTAssertTrue(app.buttons["plus.lifetime"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["plus.buy"].waitForExistence(timeout: 5))
                 sleep(1); shot("plus", size, dark: dark, "-top")
                 let width = app.windows.firstMatch.frame.width
                 for e in app.staticTexts.allElementsBoundByIndex where e.exists && !e.frame.isEmpty {
                     XCTAssertLessThanOrEqual(e.frame.maxX, width + 0.5, "no sideways overflow: '\(e.label)'")
                 }
-                XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'a year'")).firstMatch.exists, "the price in words")
+                XCTAssertEqual(element("plus.price").label, "$7.99 once", "the price in words")
                 if size == Self.ax5 { audit("plus-ax5-\(dark ? "dark" : "light")") }
+                scrollTo(app.buttons["plus.buy"])
+                sleep(1); shot("plus", size, dark: dark, "-buy")
                 scrollTo(app.buttons["Privacy Policy"])
                 sleep(1); shot("plus", size, dark: dark, "-bottom")
                 app.terminate()
@@ -148,45 +150,36 @@ final class TextFitScreensUITests: XCTestCase {
         }
     }
 
-    func testPlusPageMonthlyAndPlusForeverSelected() {
-        launch(["-uitest-prices"])
-        openPlus()
-        let monthly = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Monthly'")).firstMatch
-        XCTAssertTrue(monthly.waitForExistence(timeout: 5))
-        monthly.tap()
-        XCTAssertTrue(monthly.isSelected)
-        scrollTo(element("plus.finePrint"), max: 4)
-        XCTAssertTrue(element("plus.finePrint").label.contains("per month"))
-        sleep(1); shot("plus", nil, dark: false, "-monthly")
-        app.buttons["plus.lifetime"].tap()
-        XCTAssertTrue(app.buttons["Buy Plus Forever"].waitForExistence(timeout: 2))
-        sleep(1); shot("plus", nil, dark: false, "-forever")
-    }
-
     // MARK: Loading, failed and owned states (screenshots 4 and 5)
 
     func testPlusLoadingAndFailedStates() {
         launch(["-uitest-store-slow"], size: Self.ax5)
         openPlus()
-        XCTAssertTrue(element("plus.loading").waitForExistence(timeout: 5), "a spinner while the prices load")
-        XCTAssertFalse(app.buttons["Subscribe"].exists, "no button that does nothing")
+        XCTAssertTrue(element("plus.loading").waitForExistence(timeout: 5), "a spinner while the price loads")
+        XCTAssertFalse(app.buttons["plus.buy"].exists, "no button that does nothing")
         XCTAssertFalse(element("plus.finePrint").exists, "no fine print without a price")
-        sleep(1); shot("plus", Self.ax5, dark: false, "-loading")
         audit("plus-loading-ax5")
+        // At this size the card is under the benefits and the pots: it must be reachable and whole.
+        scrollTo(element("plus.loading"))
+        XCTAssertTrue(element("plus.loading").isHittable)
+        sleep(1); shot("plus", Self.ax5, dark: false, "-loading")
         app.terminate()
         // The store answers with an error: the failed state with Try again.
         launch(["-uitest-store-fail"], size: Self.ax5)
         openPlus()
         XCTAssertTrue(app.buttons["plus.tryAgain"].waitForExistence(timeout: 20), "the failed state")
-        sleep(1); shot("plus", Self.ax5, dark: false, "-failed")
         audit("plus-failed-ax5")
+        scrollTo(app.buttons["plus.tryAgain"])
+        XCTAssertTrue(app.buttons["plus.tryAgain"].isHittable)
+        sleep(1); shot("plus", Self.ax5, dark: false, "-failed")
     }
 
     func testPlusOwnedStates() {
-        for (name, arg) in [("subscriber", "-uitest-plus"), ("forever", "-uitest-plus-forever"), ("twice", "-uitest-plus-twice")] {
-            launch([arg])
+        for (name, arg) in [("subscriber", "-uitest-plus"), ("paid-once", "-uitest-plus-forever"), ("twice", "-uitest-plus-twice")] {
+            launch([arg, "-uitest-prices"])
             openPlus()
-            XCTAssertFalse(app.buttons["Subscribe"].exists, name)
+            XCTAssertFalse(app.buttons["plus.buy"].exists, name)
+            XCTAssertEqual(app.buttons["plus.ownForGood"].exists, name == "subscriber", name)
             sleep(1); shot("plus", nil, dark: false, "-owned-\(name)")
             app.terminate()
         }
@@ -234,7 +227,7 @@ final class TextFitScreensUITests: XCTestCase {
             for dark in [false, true] {
                 launch(["-uitest-prices", "-uitest-age=under13"], size: size, dark: dark)
                 openPlus()
-                let buy = app.buttons.matching(NSPredicate(format: "label == 'Subscribe' OR label BEGINSWITH 'Start 3'")).firstMatch
+                let buy = app.buttons["plus.buy"]
                 scrollTo(buy)
                 buy.tap()
                 let answer = app.textFields["parentalGate.answer"]

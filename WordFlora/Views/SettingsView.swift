@@ -80,7 +80,7 @@ struct SettingsView: View {
             // Game Center: 13 and up only, off until turned on here; the sign-in sheet only after this tap.
             if app.gameCenterAvailable { gameCenterSection }
             Section(PlusEntry.purchasesTitle) {
-                // Once Plus is on the row says so, with the plan ("WordFlora Plus is on · Yearly"), for every age.
+                // Once Plus is on the row says so, with the plan ("WordFlora Plus is on · Paid once"), for every age.
                 let state = app.entitlements.state
                 Button { router.go(.plus) } label: {
                     // Side by side, the plan under the title at the accessibility sizes.
@@ -106,7 +106,7 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings.seasons")
                 }
-                // The app's one Restore purchases (owner, 2026-11-07): Plus, Plus Forever and season packs. Never behind the
+                // The app's one Restore purchases (owner, 2026-11-07): Plus and season packs. Never behind the
                 // grown-up question, since it never charges.
                 Button { restorePurchases() } label: {
                     HStack(spacing: 8) {
@@ -121,7 +121,7 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.restoreMessage")
                 }
-                // Only with a live subscription (none for Plus Forever alone or a free player); behind the grown-up
+                // Only with a live subscription (none for the one-time Plus alone or a free player); behind the grown-up
                 // question for under 13 and unknown ages, like every link that leaves the app.
                 if state.hasActiveSubscription {
                     GatedLink("Manage subscription", url: Links.manageSubscriptions, systemImage: "creditcard")
