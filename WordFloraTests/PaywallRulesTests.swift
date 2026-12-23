@@ -423,6 +423,81 @@ final class PaywallRulesTests: XCTestCase {
         // Bought and family-shared copies both listed: a refund of one leaves the other.
         XCTAssertFalse(counts(record(2, day: 30, revoked: true), [current, record(8, day: 10)]))
     }
+
+    // MARK: Deliveries kept until Apple lists them
+
+    private let day0 = Date(timeIntervalSince1970: 2_000_000_000)
+    /// A monthly transaction bought on `day` and paid for 30 days (Plus Forever: no end).
+    private func delivery(_ id: UInt64, day: Double, revoked: Bool = false, product: String = "plus_monthly",
+                          graceDays: Double? = nil) -> EntitlementState.Delivery {
+        let bought = day0.addingTimeInterval(day * 86_400)
+        let ends = product == PlusPlan.lifetimeID ? nil : bought.addingTimeInterval(30 * 86_400)
+        return .init(record: .init(id: id, productID: product, purchasedAt: bought, revoked: revoked),
+                     entry: .init(productID: product, revoked: revoked, expiresAt: ends,
+                                  graceEndsAt: graceDays.flatMap { ends?.addingTimeInterval($0 * 86_400) }))
+    }
+    private func state(_ kept: [EntitlementState.Delivery], listed: [EntitlementState.Delivery] = [], day: Double) -> EntitlementState {
+        EntitlementState(entries: EntitlementState.settling(kept, listed: listed).entries, now: day0.addingTimeInterval(day * 86_400))
+    }
+
+    func testAPlainRefreshAfterADeliveryStillHasPlus() {
+        let kept = EntitlementState.keeping(delivery(1, day: 0), in: [])
+        let first = EntitlementState.settling(kept, listed: [])
+        XCTAssertEqual(first.kept, kept, "not listed yet, so it stays")
+        XCTAssertTrue(state(first.kept, day: 1).hasPlus)
+        // The list still shows only the renewal before it.
+        let renewed = EntitlementState.settling([delivery(2, day: 30)], listed: [delivery(1, day: 0)])
+        XCTAssertEqual(renewed.kept, [delivery(2, day: 30)])
+        XCTAssertEqual(renewed.entries, [delivery(2, day: 30).entry])
+    }
+
+    func testOneDeliveryIsKeptPerProductAndTheNewestWins() {
+        let old = delivery(1, day: 0), new = delivery(2, day: 30), forever = delivery(3, day: 5, product: PlusPlan.lifetimeID)
+        XCTAssertEqual(EntitlementState.keeping(new, in: [old]), [new])
+        XCTAssertEqual(EntitlementState.keeping(old, in: [new]), [new], "an older renewal never replaces a newer one")
+        XCTAssertEqual(EntitlementState.keeping(forever, in: [new]), [new, forever])
+    }
+
+    func testARefundOfTheKeptTransactionTurnsPlusOffAndAnOlderRefundDoesNot() {
+        let current = delivery(2, day: 30), refund = delivery(2, day: 30, revoked: true)
+        let kept = EntitlementState.keeping(refund, in: [current])
+        XCTAssertEqual(kept, [refund]); XCTAssertFalse(state(kept, day: 31).hasPlus)
+        // Apple's list can still show the purchase for a moment: Plus stays off on every refresh until it catches up.
+        let stale = EntitlementState.settling(kept, listed: [current])
+        XCTAssertEqual(stale.kept, [refund]); XCTAssertFalse(state(stale.kept, listed: [current], day: 31).hasPlus)
+        XCTAssertEqual(EntitlementState.settling(kept, listed: [refund]).kept, [])
+
+        let olderRefund = delivery(1, day: 0, revoked: true)
+        XCTAssertEqual(EntitlementState.keeping(olderRefund, in: [current]), [current])
+        XCTAssertTrue(state(EntitlementState.keeping(olderRefund, in: [current]), day: 31).hasPlus)
+        XCTAssertEqual(EntitlementState.keeping(olderRefund, in: []), [olderRefund])
+        XCTAssertTrue(state([olderRefund], listed: [current], day: 31).hasPlus)
+        // Bought again after a refund.
+        XCTAssertEqual(EntitlementState.keeping(delivery(4, day: 32), in: [refund]), [delivery(4, day: 32)])
+    }
+
+    func testTheListIsTheAuthorityOnceItShowsTheDelivery() {
+        let kept = delivery(1, day: 0)
+        for listed in [kept, delivery(2, day: 30)] {
+            let settled = EntitlementState.settling([kept], listed: [listed])
+            XCTAssertEqual(settled.kept, []); XCTAssertEqual(settled.entries, [listed.entry])
+        }
+        XCTAssertFalse(state(EntitlementState.settling([kept], listed: [kept]).kept, day: 1).hasPlus, "gone from the list later: off")
+        // Another product says nothing about it, except a newer plan, which took a kept plan's place (an upgrade).
+        let forever = delivery(3, day: 5, product: PlusPlan.lifetimeID)
+        XCTAssertEqual(EntitlementState.settling([kept], listed: [forever]).kept, [kept])
+        let yearly = delivery(4, day: 5, product: "plus_yearly")
+        XCTAssertEqual(EntitlementState.settling([kept], listed: [yearly]).entries, [yearly.entry])
+        XCTAssertEqual(EntitlementState.settling([forever], listed: [delivery(5, day: 9)]).kept, [forever])
+    }
+
+    func testAKeptSubscriptionEndsWithItsPeriodAndGrace() {
+        XCTAssertTrue(state([delivery(1, day: 0)], day: 29).hasPlus)
+        XCTAssertFalse(state([delivery(1, day: 0)], day: 31).hasPlus)
+        XCTAssertTrue(state([delivery(1, day: 0, graceDays: 6)], day: 31).inGracePeriod)
+        XCTAssertFalse(state([delivery(1, day: 0, graceDays: 6)], day: 37).hasPlus)
+        XCTAssertTrue(state([delivery(1, day: 0, product: PlusPlan.lifetimeID)], day: 4000).hasPlus)
+    }
 }
 
 /// What App Review reads from the built app: export compliance and the privacy manifest.

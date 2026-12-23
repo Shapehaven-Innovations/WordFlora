@@ -97,6 +97,38 @@ struct EntitlementState: Equatable {
         }
     }
 
+    /// One transaction, listed or delivered: which one it is, and what it gives.
+    struct Delivery: Equatable {
+        var record: Record
+        var entry: Entry
+    }
+
+    /// The kept deliveries, one per product, with a new one added. It meets the kept one by the same rules as Apple's
+    /// list: an older one never replaces a newer one, and a refund replaces only the transaction it is of.
+    static func keeping(_ new: Delivery, in kept: [Delivery]) -> [Delivery] {
+        guard deliveryCounts(new.record, listed: kept.map(\.record)) else { return kept }
+        return kept.filter { $0.record.productID != new.record.productID } + [new]
+    }
+
+    /// What counts now, and which deliveries still wait for Apple's list to catch up. One is dropped once the list shows
+    /// that transaction or a newer one, so the list is the authority again. A refund waits until the list shows the
+    /// refund too (or something newer): a list that still has the purchase must not turn Plus back on.
+    static func settling(_ kept: [Delivery], listed: [Delivery]) -> (entries: [Entry], kept: [Delivery]) {
+        let records = listed.map(\.record)
+        let waiting = kept.filter { k in
+            !records.contains { l in
+                if l.id == k.record.id { return l.revoked || !k.record.revoked }
+                // Only one plan of the group runs at a time, so a newer plan also takes the place of a kept one.
+                let replaces = l.productID == k.record.productID
+                    || PlusPlan.allProductIDs.isSuperset(of: [l.productID, k.record.productID])
+                return replaces && l.purchasedAt > k.record.purchasedAt
+            }
+        }
+        let entries = waiting.filter { deliveryCounts($0.record, listed: records) }
+            .reduce(listed.map(\.entry)) { merging($0, delivered: $1.entry) }
+        return (entries, waiting)
+    }
+
     /// Plus from the player's current transactions: refunded or revoked ones never count, a subscription counts until
     /// its paid period and any grace period are over, and Plus Forever never expires.
     init(entries: [Entry], now: Date) {

@@ -76,23 +76,40 @@ final class EntitlementService {
         }
     }
 
-    /// Reads Apple's list of current transactions, plus one that was just `delivered` (a purchase, renewal or refund),
-    /// which the list can take a moment to show. Pass only a verified transaction.
+    /// Verified deliveries Apple's list does not show yet, one per product. In memory only.
+    @ObservationIgnored private var kept: [EntitlementState.Delivery] = []
+    /// Refreshes can overlap: each reading of the list has a number, and one that began before the last one used is
+    /// not used itself.
+    @ObservationIgnored private var lastReading = 0
+    @ObservationIgnored private var lastUsedReading = 0
+
+    /// Reads Apple's list of current transactions, plus any `delivered` one (a purchase, renewal or refund) the list does
+    /// not show yet. Pass only a verified transaction.
     func refresh(delivered: Transaction? = nil) async {
+        // A plan that was upgraded to another one no longer counts, even before its own end date.
+        if let t = delivered, !t.isUpgraded {
+            let new = await Self.delivery(of: t)
+            kept = EntitlementState.keeping(new, in: kept)
+        }
+        lastReading += 1
+        let reading = lastReading
         // Non-consumables (Plus Forever, bought or family-shared) arrive here too, so restore needs nothing extra.
-        var entries = [EntitlementState.Entry](), listed = [EntitlementState.Record]()
+        var listed = [EntitlementState.Delivery]()
         for await result in Transaction.currentEntitlements {
             guard case .verified(let t) = result else { continue }
-            entries.append(await Self.entry(for: t))
-            listed.append(Self.record(of: t))
+            listed.append(await Self.delivery(of: t))
         }
-        var counted: EntitlementState.Entry?
-        // A plan that was upgraded to another one no longer counts, even before its own end date.
-        if let t = delivered, !t.isUpgraded, EntitlementState.deliveryCounts(Self.record(of: t), listed: listed) {
-            counted = await Self.entry(for: t)
-        }
-        state = EntitlementState(entries: EntitlementState.merging(entries, delivered: counted), now: .now)
+        // No await from here on, so a delivery that arrived during the reading is counted.
+        guard reading > lastUsedReading else { return }
+        lastUsedReading = reading
+        let settled = EntitlementState.settling(kept, listed: listed)
+        kept = settled.kept
+        state = EntitlementState(entries: settled.entries, now: .now)
         hasLoaded = true
+    }
+
+    private static func delivery(of t: Transaction) async -> EntitlementState.Delivery {
+        .init(record: record(of: t), entry: await entry(for: t))
     }
 
     private static func record(of t: Transaction) -> EntitlementState.Record {
@@ -153,7 +170,7 @@ final class EntitlementService {
                 await t.finish()
                 await refresh(delivered: t)
                 // Never report success while Plus is still off: StoreKit can take a moment to publish the entitlement.
-                for _ in 0..<10 where !isLive(choice) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh(delivered: t) }
+                for _ in 0..<10 where !isLive(choice) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh() }
                 return isLive(choice) ? .success : .pending
             case .pending: return Self.outcome(storeKitPending: true)   // Ask to Buy: the listener finishes it when approved
             case .userCancelled: return .cancelled
@@ -211,7 +228,7 @@ final class EntitlementService {
                 guard case .verified(let t) = verification else { return .failed }
                 await t.finish()
                 await refresh(delivered: t)
-                for _ in 0..<10 where !ownsPack(id) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh(delivered: t) }
+                for _ in 0..<10 where !ownsPack(id) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh() }
                 return ownsPack(id) ? .success : .pending
             case .pending: return Self.outcome(storeKitPending: true)
             case .userCancelled: return .cancelled

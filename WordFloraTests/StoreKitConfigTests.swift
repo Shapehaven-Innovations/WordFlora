@@ -62,11 +62,14 @@ final class StoreKitConfigTests: XCTestCase {
         XCTAssertFalse(svc.state.hasPlus)
     }
 
-    /// The delivered transaction is enough on its own: no waiting for Apple's list.
-    func testADeliveredPurchaseCountsAtOnce() async throws {
+    /// Runs the delivered path against StoreKit, plain refresh included. Apple's list may already show the purchase
+    /// here, so that a delivery counts without the list is proven in PaywallRulesTests, not by this test.
+    func testRefreshingWithADeliveredPurchaseHasPlus() async throws {
         let svc = EntitlementService(startListening: false)
         let bought = try await session.buyProduct(identifier: "plus_monthly")
         await svc.refresh(delivered: bought)
+        XCTAssertTrue(svc.state.hasPlus)
+        await svc.refresh()
         XCTAssertTrue(svc.state.hasPlus)
     }
 
@@ -128,7 +131,8 @@ final class StoreKitConfigTests: XCTestCase {
     }
 
     func testBuyingThePackOwnsItsPotsAndARefundTakesThemBack() async throws {
-        let svc = EntitlementService(startListening: false)
+        // Listening, as in the app: the refund is delivered, so it also clears a purchase kept until Apple lists it.
+        let svc = EntitlementService()
         await svc.loadPackProducts()
         XCTAssertFalse(svc.ownsPack(PackCatalog.frostLanternId))
         let outcome = await svc.purchasePack(PackCatalog.frostLanternId)
