@@ -167,6 +167,8 @@ struct SettingsView: View {
                 .environment(app)
         }
         .task { requestReviewIfAllowed() }
+        // Not in UI tests: they choose whether the store offers the pack (`-uitest-prices`).
+        .task { if !CommandLine.arguments.contains("-uitest") { await app.entitlements.loadPackProductsIfMissing() } }
         .readableFormMargins()
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)

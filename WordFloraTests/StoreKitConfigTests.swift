@@ -124,6 +124,20 @@ final class StoreKitConfigTests: XCTestCase {
         XCTAssertTrue(svc.packIsLive(PackCatalog.frostLanternId), "offered, so its surfaces show")
     }
 
+    /// Settings opens after a failed load at launch: the pack is asked for again, and its row can show. Once it is
+    /// there, opening Settings asks no more.
+    func testAPackThatFailedToLoadIsAskedForAgainUntilItIsThere() async throws {
+        let svc = EntitlementService(startListening: false)
+        svc.debugFailStore()
+        let first = await svc.loadPackProductsIfMissing()
+        XCTAssertTrue(first, "asked"); XCTAssertFalse(svc.packIsLive(PackCatalog.frostLanternId))
+        svc.debugFailStore(false)
+        let second = await svc.loadPackProductsIfMissing()
+        XCTAssertTrue(second, "asked again"); XCTAssertTrue(svc.packIsLive(PackCatalog.frostLanternId))
+        let third = await svc.loadPackProductsIfMissing()
+        XCTAssertFalse(third, "already there"); XCTAssertTrue(svc.packIsLive(PackCatalog.frostLanternId))
+    }
+
     func testBuyingThePackOwnsItsPotsAndARefundTakesThemBack() async throws {
         // Listening, as in the app: the refund is delivered, so it also clears a purchase kept until Apple lists it.
         let svc = EntitlementService()

@@ -78,7 +78,7 @@ final class EntitlementService {
     func debugSlowStore(seconds: UInt64) { debugLoadDelay = seconds }
     /// UI tests only (`-uitest-store-fail`): the store answers with an error, for the failed state.
     private(set) var debugFailLoad = false
-    func debugFailStore() { debugFailLoad = true }
+    func debugFailStore(_ fails: Bool = true) { debugFailLoad = fails }
 
     /// `productID` is only ever another one in tests.
     func loadProducts(productID: String = PlusPlan.lifetimeID) async {
@@ -199,6 +199,15 @@ final class EntitlementService {
         var map = [String: Product]()
         for p in found { if let pack = PackCatalog.pack(productID: p.id) { map[pack.id] = p } }
         packProducts = map
+    }
+
+    /// Asks again after a failed load, so the packs' surfaces can still appear in this session. Quiet either way: no
+    /// product, no surface. True when the store was asked.
+    @discardableResult
+    func loadPackProductsIfMissing() async -> Bool {
+        guard packProducts.isEmpty else { return false }
+        await loadPackProducts()
+        return true
     }
 
     func offersPack(_ id: String) -> Bool { packDisplayPrice(id) != nil }

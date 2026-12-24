@@ -92,7 +92,7 @@ final class PromotedPurchaseTests: XCTestCase {
     /// Nothing was bought, so nothing about a charge.
     func testAProductThatNeverLoadedHasItsOwnLine() {
         XCTAssertEqual(notice(plus, .notLoaded), .init(title: "WordFlora Plus", message: "Couldn't reach the App Store. Try again from the Plus page."))
-        XCTAssertEqual(notice(pack, .notLoaded), .init(title: "Frost & Lantern", message: "Couldn't reach the App Store. Try again from the Seasons page."))
+        XCTAssertEqual(notice(pack, .notLoaded), .init(title: "Frost & Lantern", message: "Couldn't reach the App Store. Try again in a little while."))
         for id in [plus, pack] { XCTAssertTrue(PromotedPurchase.allLines.contains(notice(id, .notLoaded)?.message ?? "none")) }
     }
 
