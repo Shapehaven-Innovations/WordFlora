@@ -208,6 +208,16 @@ final class AdPolicyTests: XCTestCase {
         XCTAssertEqual(decide(.native, i), .yes(.adult))
     }
 
+    /// Calm and Quiet Garden stop the pushed formats, not the ordinary banners.
+    func testTheBannersStayInCalmAndQuietGarden() {
+        var calm = Self.permissive(.eighteenPlus); calm.calm = true
+        var quiet = Self.permissive(.eighteenPlus); quiet.quietGarden = true
+        for f in [AdFormat.banner(.home), .banner(.garden)] {
+            XCTAssertEqual(decide(f, calm), .yes(.adult), "\(f) in Calm")
+            XCTAssertEqual(decide(f, quiet), .yes(.adult), "\(f) in Quiet Garden")
+        }
+    }
+
     // MARK: 5. Budgets and gaps (ruled 11-07)
 
     func testTheRuledNumbers() {

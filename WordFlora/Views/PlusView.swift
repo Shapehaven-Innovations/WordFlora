@@ -290,7 +290,7 @@ struct PlusView: View {
             case .pending: message = PaywallCopy.pendingSlow
             case .awaitingApproval: message = PaywallCopy.awaitingApproval
             case .cancelled: message = nil
-            case .failed: message = PaywallCopy.failed
+            case .failed, .notLoaded: message = PaywallCopy.failed
             }
         }
     }

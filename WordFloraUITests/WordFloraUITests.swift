@@ -1364,7 +1364,7 @@ final class PlusPageUITests: XCTestCase {
 }
 
 /// A purchase started on the App Store page (`-uitest-promoted=<product id>` stands in for StoreKit's intent). The store
-/// answers with an error (`-uitest-store-fail`), so every purchase ends at once, in the "couldn't confirm" alert.
+/// answers with an error (`-uitest-store-fail`), so the product never loads and every purchase ends in the "couldn't reach" alert.
 final class PromotedPurchaseUITests: XCTestCase {
     let app = XCUIApplication()
 
@@ -1404,7 +1404,7 @@ final class PromotedPurchaseUITests: XCTestCase {
         for ch in "LO" { app.buttons[String(ch)].tap() }
         XCTAssertTrue(result.waitForExistence(timeout: 30))
         XCTAssertFalse(answer.exists, "no grown-up question for an adult")
-        XCTAssertTrue(result.staticTexts["We couldn't confirm that purchase. If you see a charge, tap Restore purchases in Settings."].exists)
+        XCTAssertTrue(result.staticTexts["Couldn't reach the App Store. Try again from the Plus page."].exists)
         shot("adult-result-in-a-round")
         result.buttons["OK"].tap()
         XCTAssertTrue(result.waitForNonExistence(timeout: 3))

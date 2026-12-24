@@ -8,7 +8,8 @@ import StoreKit
 final class EntitlementService {
     /// `awaitingApproval`: StoreKit's `.pending` (Ask to Buy, a grown-up must approve, maybe hours later).
     /// `pending`: the purchase went through but the entitlement had not shown up yet when we stopped waiting.
-    enum PurchaseOutcome: Equatable { case success, pending, awaitingApproval, cancelled, failed }
+    /// `notLoaded`: a promoted purchase whose product the store never gave, so nothing was tried (`purchase(productID:)` only).
+    enum PurchaseOutcome: Equatable { case success, pending, awaitingApproval, cancelled, failed, notLoaded }
 
     /// What a StoreKit purchase result means for the page (the slow-entitlement wait is `pending`, decided after).
     nonisolated static func outcome(storeKitPending: Bool) -> PurchaseOutcome { storeKitPending ? .awaitingApproval : .pending }
@@ -66,10 +67,10 @@ final class EntitlementService {
         transactionsInFlight += 1; defer { transactionsInFlight -= 1 }
         if let pack = PackCatalog.pack(productID: productID) {
             if packProducts[pack.id] == nil { await loadPackProducts() }
-            return await purchasePack(pack.id)
+            return packProducts[pack.id] == nil ? .notLoaded : await purchasePack(pack.id)
         }
         if lifetimeProduct == nil { await loadProducts() }
-        return await purchase()
+        return lifetimeProduct == nil ? .notLoaded : await purchase()
     }
 
     /// UI tests only (`-uitest-store-slow`): the store takes this long to answer, so the loading state can be seen.
@@ -193,6 +194,7 @@ final class EntitlementService {
     func debugPreviewPackPrices(_ p: [String: Decimal]) { previewPackPrices = p }
 
     func loadPackProducts() async {
+        if debugFailLoad { return }
         guard let found = try? await Product.products(for: PackCatalog.productIDs) else { return }
         var map = [String: Product]()
         for p in found { if let pack = PackCatalog.pack(productID: p.id) { map[pack.id] = p } }

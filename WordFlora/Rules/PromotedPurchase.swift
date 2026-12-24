@@ -39,6 +39,9 @@ enum PromotedPurchase {
     struct Notice: Equatable { var title: String; var message: String? }
 
     static let close = "OK"
+    /// The product never loaded, so nothing was bought: no word of a charge.
+    static let plusNotLoaded = "Couldn't reach the App Store. Try again from the Plus page."
+    static let packNotLoaded = "Couldn't reach the App Store. Try again from the Seasons page."
 
     /// The result, in the Plus and Seasons pages' own words; nil after a cancel. `hadPlus` is from before the purchase,
     /// `state` from after it.
@@ -50,6 +53,7 @@ enum PromotedPurchase {
             case .pending: return Notice(title: pack.name, message: PackCatalog.Copy.pending)
             case .awaitingApproval: return Notice(title: pack.name, message: PackCatalog.Copy.awaitingApproval)
             case .failed: return Notice(title: pack.name, message: PackCatalog.Copy.failed)
+            case .notLoaded: return Notice(title: pack.name, message: packNotLoaded)
             case .cancelled: return nil
             }
         }
@@ -62,6 +66,7 @@ enum PromotedPurchase {
         case .pending: return Notice(title: title, message: PaywallCopy.pendingSlow)
         case .awaitingApproval: return Notice(title: title, message: PaywallCopy.awaitingApproval)
         case .failed: return Notice(title: title, message: PaywallCopy.failed)
+        case .notLoaded: return Notice(title: title, message: plusNotLoaded)
         case .cancelled: return nil
         }
     }
@@ -74,7 +79,7 @@ enum PromotedPurchase {
 
     /// Every line the alert can show, for the copy checks.
     static var allLines: [String] {
-        let outcomes: [EntitlementService.PurchaseOutcome] = [.success, .pending, .awaitingApproval, .failed]
+        let outcomes: [EntitlementService.PurchaseOutcome] = [.success, .pending, .awaitingApproval, .failed, .notLoaded]
         let twice = EntitlementState(activeProductIDs: [PlusPlan.lifetimeID, PlusPlan.yearly.productID])
         var notices = productIDs.sorted().map(ownedNotice)
         for id in productIDs.sorted() {

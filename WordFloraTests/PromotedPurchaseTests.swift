@@ -89,6 +89,13 @@ final class PromotedPurchaseTests: XCTestCase {
         for id in [plus, pack] { XCTAssertNil(notice(id, .cancelled), "a cancel says nothing") }
     }
 
+    /// Nothing was bought, so nothing about a charge.
+    func testAProductThatNeverLoadedHasItsOwnLine() {
+        XCTAssertEqual(notice(plus, .notLoaded), .init(title: "WordFlora Plus", message: "Couldn't reach the App Store. Try again from the Plus page."))
+        XCTAssertEqual(notice(pack, .notLoaded), .init(title: "Frost & Lantern", message: "Couldn't reach the App Store. Try again from the Seasons page."))
+        for id in [plus, pack] { XCTAssertTrue(PromotedPurchase.allLines.contains(notice(id, .notLoaded)?.message ?? "none")) }
+    }
+
     func testASubscriberWhoNowPaysTwiceIsToldSo() {
         let both = EntitlementState(activeProductIDs: [plus, "plus_yearly"])
         XCTAssertEqual(notice(plus, .success, hadPlus: true, both)?.message, PaywallCopy.nowForGood + " " + PaywallCopy.paysTwice)
@@ -132,6 +139,8 @@ final class PromotedPurchaseTests: XCTestCase {
 
     private func storeSession() throws -> SKTestSession {
         let session = try SKTestSession(configurationFileNamed: "WordFlora")
+        // Session settings persist in the simulator's store between tests, a simulated error included.
+        session.resetToDefaultState()
         session.disableDialogs = true
         session.askToBuyEnabled = false
         session.clearTransactions()
@@ -160,6 +169,33 @@ final class PromotedPurchaseTests: XCTestCase {
         XCTAssertEqual(second, .success); XCTAssertTrue(svc.ownsPack(PackCatalog.frostLanternId))
         XCTAssertEqual(session.allTransactions().count, 2)
         session.clearTransactions()
+    }
+
+    func testAProductThatCannotLoadIsNotAFailedPurchase() async throws {
+        let session = try storeSession()
+        let svc = EntitlementService(startListening: false)
+        svc.debugFailStore()
+        for id in [plus, pack] {
+            let outcome = await svc.purchase(productID: id)
+            XCTAssertEqual(outcome, .notLoaded, id)
+        }
+        XCTAssertTrue(session.allTransactions().isEmpty)
+        XCTAssertFalse(svc.isTransacting)
+        // The Plus and Seasons pages' own purchases answer as before.
+        let page = await svc.purchase(), packPage = await svc.purchasePack(PackCatalog.frostLanternId)
+        XCTAssertEqual(page, .failed); XCTAssertEqual(packPage, .failed)
+    }
+
+    func testAPurchaseThatWasTriedAndFailedStaysFailed() async throws {
+        let session = try storeSession()
+        defer { session.resetToDefaultState() }
+        let svc = EntitlementService(startListening: false)
+        try await session.setSimulatedError(.purchase(.productUnavailable), forAPI: .purchase)
+        for id in [plus, pack] {
+            let outcome = await svc.purchase(productID: id)
+            XCTAssertEqual(outcome, .failed, id)
+        }
+        XCTAssertNotNil(svc.lifetimeProduct); XCTAssertFalse(svc.packProducts.isEmpty, "both loaded, so both were tried")
     }
 
     // MARK: No ad because of it, or in the middle of it

@@ -98,7 +98,7 @@ struct SeasonsView: View {
             case .pending: message = PackCatalog.Copy.pending
             case .awaitingApproval: message = PackCatalog.Copy.awaitingApproval
             case .cancelled: message = nil
-            case .failed: message = PackCatalog.Copy.failed
+            case .failed, .notLoaded: message = PackCatalog.Copy.failed
             }
         }
     }
