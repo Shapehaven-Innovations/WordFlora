@@ -14,8 +14,8 @@ extension AppModel {
         set { settings.adLedgerJSON = newValue.json }
     }
 
-    /// Every input `AdPolicy` reads, built from the model in one place. `sheetUp` stays false here: the service checks
-    /// the presented controllers again right before any full-screen ad (`AdsService.presentationAnchor`).
+    /// Every input `AdPolicy` reads, built from the model in one place. `sheetUp` is only the promoted purchase here: the
+    /// service checks the presented controllers again right before any full-screen ad (`AdsService.presentationAnchor`).
     func adInputs() -> AdInputs {
         let t = now()
         var i = AdInputs(ageBand: settings.ageBand, now: t)
@@ -33,6 +33,7 @@ extension AppModel {
         i.pendingCeremony = pendingCeremony != nil
         i.reduceMotion = settings.reduceMotionOverride
         i.onPaywall = adOnPaywall
+        i.sheetUp = promotedPurchaseBusy
         i.appOpenUnitSet = !AdsService.unitID(.appOpen).isEmpty
         i.nativeUnitSet = !AdsService.unitID(.native).isEmpty
         var s = adSession

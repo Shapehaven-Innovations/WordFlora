@@ -125,6 +125,14 @@ struct WordFloraApp: App {
         // Store fault fixtures: Debug only, so a Release build can never be slowed or failed by a launch argument.
         if uiTesting && args.contains("-uitest-store-fail") { model.entitlements.debugFailStore() }
         if uiTesting && args.contains("-uitest-store-slow") { model.entitlements.debugSlowStore(seconds: 90) }
+        // `-uitest-promoted=<product id>`: a purchase started on the App Store page, `-uitest-promoted-after=N` seconds in.
+        if uiTesting, let id = args.first(where: { $0.hasPrefix("-uitest-promoted=") })?.dropFirst("-uitest-promoted=".count) {
+            let after = args.first { $0.hasPrefix("-uitest-promoted-after=") }.flatMap { Double($0.dropFirst("-uitest-promoted-after=".count)) }
+            Task { @MainActor in
+                if let after { try? await Task.sleep(for: .seconds(after)) }
+                model.entitlements.receiveIntent(productID: String(id))
+            }
+        }
         #endif
         // Frost & Lantern owned (bought or family-shared): its two pots can be picked.
         if uiTesting && args.contains("-uitest-pack-owned") {

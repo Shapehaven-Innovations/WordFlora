@@ -24,6 +24,7 @@ final class EntitlementService {
     /// True while a purchase or a restore is running.
     var isTransacting: Bool { transactionsInFlight > 0 }
     @ObservationIgnored nonisolated(unsafe) private var listener: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var intentListener: Task<Void, Never>?
 
     init(startListening: Bool = true) {
         guard startListening else { hasLoaded = true; return }
@@ -34,10 +35,42 @@ final class EntitlementService {
                 await self?.refresh(delivered: t)
             }
         }
+        intentListener = Task { [weak self] in
+            for await intent in PurchaseIntent.intents { self?.receiveIntent(productID: intent.product.id) }
+        }
         Task { [weak self] in await self?.refresh(); await self?.loadPackProducts() }
     }
 
-    deinit { listener?.cancel() }
+    deinit { listener?.cancel(); intentListener?.cancel() }
+
+    // MARK: Promoted purchases (started on the App Store page)
+
+    /// The product of a promoted purchase that has not started yet. In memory only: closing the app forgets it.
+    private(set) var pendingIntentProductID: String?
+
+    /// The newest one replaces one that has not started.
+    func receiveIntent(productID: String) { pendingIntentProductID = productID }
+
+    /// Hands over the waiting product and clears it, so one intent is acted on once. One that arrives after this waits
+    /// for its own turn.
+    @discardableResult
+    func takeIntent() -> String? {
+        defer { pendingIntentProductID = nil }
+        return pendingIntentProductID
+    }
+
+    /// Buys a promoted product with the same functions as the Plus and Seasons pages, loading it first if needed. Any
+    /// other id is refused. The caller asks the grown-up question first (`PromotedPurchase.step`).
+    func purchase(productID: String) async -> PurchaseOutcome {
+        guard PromotedPurchase.productIDs.contains(productID) else { return .failed }
+        transactionsInFlight += 1; defer { transactionsInFlight -= 1 }
+        if let pack = PackCatalog.pack(productID: productID) {
+            if packProducts[pack.id] == nil { await loadPackProducts() }
+            return await purchasePack(pack.id)
+        }
+        if lifetimeProduct == nil { await loadProducts() }
+        return await purchase()
+    }
 
     /// UI tests only (`-uitest-store-slow`): the store takes this long to answer, so the loading state can be seen.
     private(set) var debugLoadDelay: UInt64 = 0

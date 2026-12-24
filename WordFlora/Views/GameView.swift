@@ -143,7 +143,7 @@ struct GameView: View {
         .onDisappear { ReadAloud.shared.stop(); app.pauseBadgeMoments(.round, false) }
         .onReceive(speedTicker) { now in
             guard vm.speedRing?.isFilling == true else { lastSpeedTick = nil; return }
-            let held = cardIsModal || app.shownBadge != nil || scenePhase != .active || vm.phase != .playing
+            let held = cardIsModal || app.shownBadge != nil || app.promotedPurchaseActive || scenePhase != .active || vm.phase != .playing
             defer { lastSpeedTick = held ? nil : now }
             // A step never counts more than a second, so time away from the screen is never charged to the ring.
             guard !held, let last = lastSpeedTick else { return }
@@ -154,8 +154,8 @@ struct GameView: View {
             announcedSpeedBloom = true
             AccessibilityNotification.Announcement(SpeedBloomCopy.voiceOverOn).post()
         }
-        // Back to the round when a card or a badge moment closes, or a new word starts.
-        .onChange(of: cardIsModal || app.shownBadge != nil) { _, covered in if !covered { focusRound() } }
+        // Back to the round when a card, a badge moment or a promoted purchase closes, or a new word starts.
+        .onChange(of: cardIsModal || app.shownBadge != nil || app.promotedPurchaseActive) { _, covered in if !covered { focusRound() } }
         .onChange(of: vm.phase) { _, phase in
             if phase == .playing { focusRound() }
             if phase == .won || phase == .rested {

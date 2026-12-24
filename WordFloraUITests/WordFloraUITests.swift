@@ -1362,3 +1362,96 @@ final class PlusPageUITests: XCTestCase {
         audit("plus-subscription-ends")
     }
 }
+
+/// A purchase started on the App Store page (`-uitest-promoted=<product id>` stands in for StoreKit's intent). The store
+/// answers with an error (`-uitest-store-fail`), so every purchase ends at once, in the "couldn't confirm" alert.
+final class PromotedPurchaseUITests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws { continueAfterFailure = false }
+
+    private var answer: XCUIElement { app.textFields["parentalGate.answer"] }
+    private var result: XCUIElement { app.alerts["WordFlora Plus"] }
+
+    private func launch(_ extra: [String]) {
+        app.launchArguments = ["-uitest", "-uitest-store-fail", "-uitest-promoted=plus_lifetime"] + extra
+        app.launch()
+    }
+
+    private func shot(_ name: String) {
+        let data = XCUIScreen.main.screenshot().pngRepresentation
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
+            try? data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+        let a = XCTAttachment(data: data, uniformTypeIdentifier: "public.png"); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    /// Reads "What is 16 × 9?" and answers it.
+    private func answerTheQuestion() {
+        let q = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'What is '")).firstMatch.label
+        let numbers = q.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        XCTAssertEqual(numbers.count, 2, q)
+        answer.tap(); answer.typeText(String(numbers.reduce(1, *)))
+        app.buttons["Continue"].tap()
+    }
+
+    /// An adult goes straight to the purchase, and the round it met goes on where it was.
+    func testAnAdultGoesStraightToThePurchaseAndTheRoundGoesOn() {
+        launch(["-uitest-onboarded", "-uitest-word=LOTUS", "-uitest-promoted-after=15"])
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 8))
+        app.buttons["Play"].tap()
+        XCTAssertTrue(app.buttons["L"].waitForExistence(timeout: 5))
+        for ch in "LO" { app.buttons[String(ch)].tap() }
+        XCTAssertTrue(result.waitForExistence(timeout: 30))
+        XCTAssertFalse(answer.exists, "no grown-up question for an adult")
+        XCTAssertTrue(result.staticTexts["We couldn't confirm that purchase. If you see a charge, tap Restore purchases in Settings."].exists)
+        shot("adult-result-in-a-round")
+        result.buttons["OK"].tap()
+        XCTAssertTrue(result.waitForNonExistence(timeout: 3))
+        for ch in "TUS" { app.buttons[String(ch)].tap() }              // the two letters found before still count
+        XCTAssertTrue(app.staticTexts["New plant found!"].waitForExistence(timeout: 6))
+    }
+
+    /// Under 13: the grown-up question comes first. Cancel ends it for good; the right answer goes on to the purchase.
+    func testUnder13AsksAGrownUpFirst() {
+        launch(["-uitest-onboarded", "-uitest-age=under13"])
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
+        XCTAssertFalse(result.exists)
+        shot("under13-question")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(answer.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(result.waitForExistence(timeout: 4), "nothing bought")
+        XCTAssertFalse(answer.exists, "not asked again")
+        XCTAssertTrue(app.buttons["Play"].isHittable)
+        app.terminate()
+
+        launch(["-uitest-onboarded", "-uitest-age=under13"])
+        XCTAssertTrue(answer.waitForExistence(timeout: 10))
+        answerTheQuestion()
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        shot("under13-result")
+        result.buttons["OK"].tap()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
+        XCTAssertFalse(answer.waitForExistence(timeout: 3), "one intent, one purchase")
+    }
+
+    /// It waits through the whole first session, then uses the age given there.
+    func testItWaitsUntilOnboardingIsDone() {
+        launch(["-uitest-word=SEED"])
+        XCTAssertTrue(app.buttons["Under 13"].waitForExistence(timeout: 10))
+        XCTAssertFalse(answer.exists)
+        app.buttons["Under 13"].tap()
+        XCTAssertTrue(app.buttons["quietOffer.no"].waitForExistence(timeout: 5))
+        app.buttons["quietOffer.no"].tap()
+        XCTAssertTrue(app.buttons["onboardingGuide.skip"].waitForExistence(timeout: 5))
+        app.buttons["onboardingGuide.skip"].tap()
+        XCTAssertTrue(app.staticTexts["Tap a letter to guess"].waitForExistence(timeout: 5))
+        for ch in "SED" { app.buttons[String(ch)].tap() }
+        XCTAssertTrue(app.staticTexts["New plant found!"].waitForExistence(timeout: 6))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 5))
+        XCTAssertFalse(answer.exists); XCTAssertFalse(result.exists)
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(answer.waitForExistence(timeout: 8), "home at last: now it asks")
+    }
+}

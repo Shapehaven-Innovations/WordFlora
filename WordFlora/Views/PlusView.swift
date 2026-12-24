@@ -139,7 +139,7 @@ struct PlusView: View {
                     Text(busy ? "One moment…" : copy.cta).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4).padding(.vertical, 6)
                 }
-                .buttonStyle(PrimaryButtonStyle()).disabled(busy)
+                .buttonStyle(PrimaryButtonStyle()).disabled(busy || store.isTransacting)
                 .accessibilityIdentifier("plus.buy")
                 Text(copy.finePrint).font(Theme.font(.caption)).foregroundStyle(Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -192,7 +192,7 @@ struct PlusView: View {
                 Text(busy ? "One moment…" : PaywallCopy.ownForGood(price)).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
             }
-            .buttonStyle(SecondaryButtonStyle()).disabled(busy)
+            .buttonStyle(SecondaryButtonStyle()).disabled(busy || store.isTransacting)
             .accessibilityIdentifier("plus.ownForGood")
             if store.state.saysPlanGoesOnBeforeBuying {
                 Text(PaywallCopy.beforeOwnForGood).font(Theme.font(.caption)).foregroundStyle(Color.secondaryText)

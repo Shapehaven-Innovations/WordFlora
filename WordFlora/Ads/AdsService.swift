@@ -42,6 +42,8 @@ final class AdsService {
     private var presenting = false
     /// True while a full-screen ad is up or any ad is loading.
     var isBusyWithAd: Bool { presenting || preparing || loadingInterstitial || !loadingRewarded.isEmpty }
+    /// An ad is up, or its setup is running (which may show the consent form or the tracking prompt).
+    var isPresentingOrPreparing: Bool { presenting || preparing }
     /// Set by `releaseAll()` (treatment became `.none`: Plus, or an age answer under 13): nothing loads or shows
     /// until a later `prepare` with an allowed treatment.
     private(set) var suspended = false

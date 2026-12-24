@@ -64,7 +64,7 @@ struct SeasonsView: View {
                         Text(busy ? "One moment…" : "\(PackCatalog.Copy.buy) \(pack.name)")
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(PrimaryButtonStyle()).disabled(busy)
+                    .buttonStyle(PrimaryButtonStyle()).disabled(busy || store.isTransacting)
                     .accessibilityIdentifier("seasons.buy")
                 }
                 if let message {
