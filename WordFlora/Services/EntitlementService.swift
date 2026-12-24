@@ -8,21 +8,16 @@ import StoreKit
 final class EntitlementService {
     /// `awaitingApproval`: StoreKit's `.pending` (Ask to Buy, a grown-up must approve, maybe hours later).
     /// `pending`: the purchase went through but the entitlement had not shown up yet when we stopped waiting.
-    enum PurchaseOutcome: Equatable { case success, pending, awaitingApproval, cancelled, failed }
-
-    /// The yearly plan's introductory offer is a free trial (pay-as-you-go and pay-up-front offers are not).
-    nonisolated static func offersFreeTrial(paymentMode: Product.SubscriptionOffer.PaymentMode?) -> Bool {
-        paymentMode == .freeTrial
-    }
+    /// `notLoaded`: a promoted purchase whose product the store never gave, so nothing was tried (`purchase(productID:)` only).
+    enum PurchaseOutcome: Equatable { case success, pending, awaitingApproval, cancelled, failed, notLoaded }
 
     /// What a StoreKit purchase result means for the page (the slow-entitlement wait is `pending`, decided after).
     nonisolated static func outcome(storeKitPending: Bool) -> PurchaseOutcome { storeKitPending ? .awaitingApproval : .pending }
 
     private(set) var state = EntitlementState()
-    private(set) var products: [PlusPlan: Product] = [:]
-    /// Plus Forever, when the store has it.
+    /// WordFlora Plus, paid once: the only Plus product the app sells, so the only one it loads. A subscriber's status
+    /// comes from their transactions and needs no product.
     private(set) var lifetimeProduct: Product?
-    private(set) var trialEligible = false
     private(set) var loadFailed = false
     /// False until the first look at the player's transactions has finished. Ads and sync decisions wait for it.
     private(set) var hasLoaded = false
@@ -30,6 +25,7 @@ final class EntitlementService {
     /// True while a purchase or a restore is running.
     var isTransacting: Bool { transactionsInFlight > 0 }
     @ObservationIgnored nonisolated(unsafe) private var listener: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var intentListener: Task<Void, Never>?
 
     init(startListening: Bool = true) {
         guard startListening else { hasLoaded = true; return }
@@ -37,107 +33,139 @@ final class EntitlementService {
             for await update in Transaction.updates {
                 guard case .verified(let t) = update else { continue }
                 await t.finish()
-                await self?.refresh()
+                await self?.refresh(delivered: t)
             }
+        }
+        intentListener = Task { [weak self] in
+            for await intent in PurchaseIntent.intents { self?.receiveIntent(productID: intent.product.id) }
         }
         Task { [weak self] in await self?.refresh(); await self?.loadPackProducts() }
     }
 
-    deinit { listener?.cancel() }
+    deinit { listener?.cancel(); intentListener?.cancel() }
+
+    // MARK: Promoted purchases (started on the App Store page)
+
+    /// The product of a promoted purchase that has not started yet. In memory only: closing the app forgets it.
+    private(set) var pendingIntentProductID: String?
+
+    /// The newest one replaces one that has not started.
+    func receiveIntent(productID: String) { pendingIntentProductID = productID }
+
+    /// Hands over the waiting product and clears it, so one intent is acted on once. One that arrives after this waits
+    /// for its own turn.
+    @discardableResult
+    func takeIntent() -> String? {
+        defer { pendingIntentProductID = nil }
+        return pendingIntentProductID
+    }
+
+    /// Buys a promoted product with the same functions as the Plus and Seasons pages, loading it first if needed. Any
+    /// other id is refused. The caller asks the grown-up question first (`PromotedPurchase.step`).
+    func purchase(productID: String) async -> PurchaseOutcome {
+        guard PromotedPurchase.productIDs.contains(productID) else { return .failed }
+        transactionsInFlight += 1; defer { transactionsInFlight -= 1 }
+        if let pack = PackCatalog.pack(productID: productID) {
+            if packProducts[pack.id] == nil { await loadPackProducts() }
+            return packProducts[pack.id] == nil ? .notLoaded : await purchasePack(pack.id)
+        }
+        if lifetimeProduct == nil { await loadProducts() }
+        return lifetimeProduct == nil ? .notLoaded : await purchase()
+    }
 
     /// UI tests only (`-uitest-store-slow`): the store takes this long to answer, so the loading state can be seen.
     private(set) var debugLoadDelay: UInt64 = 0
     func debugSlowStore(seconds: UInt64) { debugLoadDelay = seconds }
     /// UI tests only (`-uitest-store-fail`): the store answers with an error, for the failed state.
     private(set) var debugFailLoad = false
-    func debugFailStore() { debugFailLoad = true }
+    func debugFailStore(_ fails: Bool = true) { debugFailLoad = fails }
 
-    func loadProducts() async {
+    /// `productID` is only ever another one in tests.
+    func loadProducts(productID: String = PlusPlan.lifetimeID) async {
         if debugLoadDelay > 0 { try? await Task.sleep(nanoseconds: debugLoadDelay * 1_000_000_000) }
         if debugFailLoad { try? await Task.sleep(nanoseconds: 800_000_000); loadFailed = true; return }
         do {
-            let found = try await Product.products(for: PlusPlan.plusProductIDs)
-            var map = [PlusPlan: Product]()
-            for plan in PlusPlan.allCases { if let p = found.first(where: { $0.id == plan.productID }) { map[plan] = p } }
-            products = map
-            lifetimeProduct = found.first { $0.id == PlusPlan.lifetimeID }
-            // A missing yearly or monthly plan counts as failed: the page would otherwise wait on it for ever.
-            loadFailed = map.count < PlusPlan.allCases.count
-            // Trial words only when the yearly plan really has a free-trial introductory offer and this Apple ID can
-            // still take it (eligibility alone is true for anyone new to the group, offer or not).
-            if let yearly = map[.yearly], let sub = yearly.subscription,
-               Self.offersFreeTrial(paymentMode: sub.introductoryOffer?.paymentMode) {
-                trialEligible = await sub.isEligibleForIntroOffer
-            } else {
-                trialEligible = false
-            }
+            lifetimeProduct = try await Product.products(for: [productID]).first
+            // An answer without it counts as failed: the page would otherwise wait on it for ever.
+            loadFailed = lifetimeProduct == nil
         } catch {
             loadFailed = true
         }
     }
 
-    func refresh() async {
-        // Non-consumables (Plus Forever, bought or family-shared) arrive here too, so restore needs nothing extra.
-        var entries = [EntitlementState.Entry]()
+    /// Verified deliveries Apple's list does not show yet, one per product. In memory only.
+    @ObservationIgnored private var kept: [EntitlementState.Delivery] = []
+    /// Refreshes can overlap: each reading of the list has a number, and one that began before the last one used is
+    /// not used itself.
+    @ObservationIgnored private var lastReading = 0
+    @ObservationIgnored private var lastUsedReading = 0
+
+    /// Reads Apple's list of current transactions, plus any `delivered` one (a purchase, renewal or refund) the list does
+    /// not show yet. Pass only a verified transaction.
+    func refresh(delivered: Transaction? = nil) async {
+        // A plan that was upgraded to another one no longer counts, even before its own end date.
+        if let t = delivered, !t.isUpgraded {
+            let new = await Self.delivery(of: t)
+            kept = EntitlementState.keeping(new, in: kept)
+        }
+        lastReading += 1
+        let reading = lastReading
+        // Non-consumables (the one-time Plus, bought or family-shared) arrive here too, so restore needs nothing extra.
+        var listed = [EntitlementState.Delivery]()
         for await result in Transaction.currentEntitlements {
             guard case .verified(let t) = result else { continue }
-            // Renewal info tells a subscription that will renew from one whose auto-renew is already off.
-            var willAutoRenew: Bool?
-            if t.productType == .autoRenewable, let status = await t.subscriptionStatus,
-               case .verified(let info) = status.renewalInfo {
-                willAutoRenew = info.willAutoRenew
-            }
-            entries.append(.init(productID: t.productID, revoked: t.revocationDate != nil, expiresAt: t.expirationDate,
-                                 willAutoRenew: willAutoRenew))
+            listed.append(await Self.delivery(of: t))
         }
-        state = EntitlementState(entries: entries, now: .now)
+        // No await from here on, so a delivery that arrived during the reading is counted.
+        guard reading > lastUsedReading else { return }
+        lastUsedReading = reading
+        let settled = EntitlementState.settling(kept, listed: listed)
+        kept = settled.kept
+        state = EntitlementState(entries: settled.entries, now: .now)
         hasLoaded = true
     }
 
-    func product(for choice: PlusChoice) -> Product? {
-        if let plan = choice.plan { return products[plan] }
-        return lifetimeProduct
+    private static func delivery(of t: Transaction) async -> EntitlementState.Delivery {
+        .init(record: record(of: t), entry: await entry(for: t))
     }
 
-    /// UI tests only (`-uitest-prices`): the local StoreKit file's prices, shown when the store returns nothing, so
-    /// the page can be checked on any simulator. Nothing can be bought from a preview (purchase needs a `Product`).
-    private(set) var previewPrices: [PlusChoice: Decimal]?
-    func debugPreviewPrices(_ p: [PlusChoice: Decimal]) { previewPrices = p }
-
-    /// The price to show for a choice, in the store's own currency.
-    func price(for choice: PlusChoice) -> Decimal? {
-        product(for: choice)?.price ?? previewPrices?[choice]
+    private static func record(of t: Transaction) -> EntitlementState.Record {
+        .init(id: t.id, productID: t.productID, purchasedAt: t.purchaseDate, revoked: t.revocationDate != nil)
     }
 
-    func displayPrice(for choice: PlusChoice) -> String? {
-        if let p = product(for: choice) { return p.displayPrice }
-        return previewPrices?[choice].map { $0.formatted(.currency(code: "USD")) }
+    private static func entry(for t: Transaction) async -> EntitlementState.Entry {
+        var entry = EntitlementState.Entry(productID: t.productID, revoked: t.revocationDate != nil, expiresAt: t.expirationDate)
+        // Renewal info tells a subscription that will renew from one whose auto-renew is already off, and how long Plus
+        // stays on while the App Store retries a failed payment.
+        if t.productType == .autoRenewable, let status = await t.subscriptionStatus,
+           case .verified(let info) = status.renewalInfo {
+            entry.willAutoRenew = info.willAutoRenew
+            entry.graceEndsAt = info.gracePeriodExpirationDate
+        }
+        return entry
     }
 
-    /// Formats an amount like the store does (used for "about X a month").
-    func formatted(_ amount: Decimal, like choice: PlusChoice) -> String {
-        product(for: choice)?.priceFormatStyle.format(amount) ?? amount.formatted(.currency(code: "USD"))
-    }
+    /// UI tests only (`-uitest-prices`): the local StoreKit file's price, shown in place of whatever the simulator's
+    /// store answers (some reach the App Store sandbox, some nothing), so the page looks the same on any of them.
+    private(set) var previewPrice: Decimal?
+    func debugPreviewPrice(_ p: Decimal) { previewPrice = p }
 
-    /// The store (or the UI test preview) offers this choice.
-    func offers(_ choice: PlusChoice) -> Bool { displayPrice(for: choice) != nil }
-    var offersAnything: Bool { PlusChoice.allCases.contains(where: offers) }
+    /// The price of Plus in the store's own currency; nil until the store (or the UI test preview) offers it.
+    var displayPrice: String? { previewPrice?.formatted(.currency(code: "USD")) ?? lifetimeProduct?.displayPrice }
 
-    /// A plan is live once Plus is on; Plus Forever once it is owned (a subscriber already has Plus).
-    private func isLive(_ choice: PlusChoice) -> Bool { choice == .lifetime ? state.hasLifetime : state.hasPlus }
-
-    func purchase(_ choice: PlusChoice) async -> PurchaseOutcome {
+    /// Buys Plus once. A subscriber already has Plus, so success waits for the purchase itself, not for Plus.
+    func purchase() async -> PurchaseOutcome {
         transactionsInFlight += 1; defer { transactionsInFlight -= 1 }
-        guard let product = product(for: choice) else { return .failed }
+        guard let product = lifetimeProduct else { return .failed }
         do {
             switch try await product.purchase() {
             case .success(let verification):
                 guard case .verified(let t) = verification else { return .failed }
                 await t.finish()
-                await refresh()
-                // Never report success while Plus is still off: StoreKit can take a moment to publish the entitlement.
-                for _ in 0..<10 where !isLive(choice) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh() }
-                return isLive(choice) ? .success : .pending
+                await refresh(delivered: t)
+                // Never report success before it shows: StoreKit can take a moment to publish the entitlement.
+                for _ in 0..<10 where !state.hasLifetime { try? await Task.sleep(nanoseconds: 200_000_000); await refresh() }
+                return state.hasLifetime ? .success : .pending
             case .pending: return Self.outcome(storeKitPending: true)   // Ask to Buy: the listener finishes it when approved
             case .userCancelled: return .cancelled
             @unknown default: return .failed
@@ -166,10 +194,20 @@ final class EntitlementService {
     func debugPreviewPackPrices(_ p: [String: Decimal]) { previewPackPrices = p }
 
     func loadPackProducts() async {
+        if debugFailLoad { return }
         guard let found = try? await Product.products(for: PackCatalog.productIDs) else { return }
         var map = [String: Product]()
         for p in found { if let pack = PackCatalog.pack(productID: p.id) { map[pack.id] = p } }
         packProducts = map
+    }
+
+    /// Asks again after a failed load, so the packs' surfaces can still appear in this session. Quiet either way: no
+    /// product, no surface. True when the store was asked.
+    @discardableResult
+    func loadPackProductsIfMissing() async -> Bool {
+        guard packProducts.isEmpty else { return false }
+        await loadPackProducts()
+        return true
     }
 
     func offersPack(_ id: String) -> Bool { packDisplayPrice(id) != nil }
@@ -193,7 +231,7 @@ final class EntitlementService {
             case .success(let verification):
                 guard case .verified(let t) = verification else { return .failed }
                 await t.finish()
-                await refresh()
+                await refresh(delivered: t)
                 for _ in 0..<10 where !ownsPack(id) { try? await Task.sleep(nanoseconds: 200_000_000); await refresh() }
                 return ownsPack(id) ? .success : .pending
             case .pending: return Self.outcome(storeKitPending: true)

@@ -4,7 +4,7 @@ import UserMessagingPlatform
 import AppTrackingTransparency
 import UserNotifications
 
-/// G4b: the app-open ad (with the return cue), the native Shed card and the collapsible Garden banner's visit state.
+/// G4b: the app-open ad (with the return cue) and the native Shed card.
 /// The SDK is only ever started through `AdsService.startIfConsentAlreadyResolved` (ruling H1) by the model, after
 /// `AdPolicy.decide`; nothing here checks age or Plus itself, and nothing here asks for consent or tracking.
 @Observable
@@ -27,8 +27,6 @@ final class AdFormatsService {
     var consentOverride: AdConsentSnapshot?
     /// Tests: whether a sheet is up instead of walking the presented controllers.
     var sheetOverride: Bool?
-    /// Tests and `-uitest-voiceover`: VoiceOver or Switch Control is on.
-    var assistiveOverride: Bool?
     /// Tests: what presenting does instead of the SDK (true = shown).
     var presentOverride: (() async -> Bool)?
 
@@ -211,17 +209,7 @@ final class AdFormatsService {
         #endif
     }
 
-    // MARK: Collapsible Garden banner
-
-    /// The ad visit (its start time) whose Garden banner already made its one collapsible request.
-    var collapsibleRequestedVisit: Date?
-
     // MARK: Live probes
-
-    /// VoiceOver or Switch Control is on (the collapsible overlay is hard to dismiss with them).
-    var assistiveTechOn: Bool {
-        assistiveOverride ?? (UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning)
-    }
 
     /// Any presented controller, or the app is not active (a purchase sheet, the consent form, the tracking prompt).
     var sheetUp: Bool { sheetOverride ?? !AdsService.canPresentFullScreen }

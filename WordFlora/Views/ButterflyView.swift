@@ -73,7 +73,8 @@ struct ButterflyView: View {
             new > old && app.settings.hapticsOn
         }
         .onReceive(ticker) { now in
-            guard var g = game, summary == nil else { lastTick = now; return }
+            // Held still while a promoted purchase covers the scene.
+            guard var g = game, summary == nil, !app.promotedPurchaseActive else { lastTick = now; return }
             // Real elapsed time, so a busy screen can never slow the game down; capped so a long pause isn't a jump.
             let dt = min(0.1, max(0, now.timeIntervalSince(lastTick)))
             lastTick = now

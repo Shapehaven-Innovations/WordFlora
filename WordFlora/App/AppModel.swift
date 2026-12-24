@@ -25,7 +25,7 @@ final class AppModel {
     @ObservationIgnored var gameCenterSyncTask: Task<Void, Never>?
     let entitlements: EntitlementService
     let ads = AdsService()
-    /// G4b: the return cue and app-open ad, the native Shed card and the collapsible Garden banner (AppModel+AdFormats).
+    /// G4b: the return cue and app-open ad, and the native Shed card (AppModel+AdFormats).
     let adFormats = AdFormatsService()
     let reminders: ReminderScheduler
     private var lastPeakAt: Date?
@@ -180,7 +180,7 @@ final class AppModel {
         guard ShareGate.isAllowed(ageBand: settings.ageBand), policy.isDue() else { return false }
         let isQuiet = ReviewRequestPolicy.isQuiet(
             roundInProgress: roundInProgress,
-            purchaseInProgress: purchaseInProgress,
+            purchaseInProgress: purchaseInProgress || promotedPurchaseBusy,
             adBusy: ads.isBusyWithAd || adFormats.cue != .hidden || adFormats.appOpenInFlight,
             sceneActive: UIApplication.shared.applicationState == .active)
         return policy.consumeRequest(isQuiet: isQuiet)
@@ -466,6 +466,19 @@ final class AppModel {
     var adSession = AdSessionState()
     /// The Plus or Seasons page is on screen (RootView keeps it in step with the route): no ad of any kind there.
     var adOnPaywall = false
+    /// A promoted purchase (started on the App Store page) is on screen: the grown-up question, Apple's sheet or the
+    /// result. Rounds hold their clocks meanwhile, and a second one waits. Set by `PromotedPurchaseHost`.
+    var promotedPurchaseActive = false
+    /// One is on screen or waiting: no full-screen ad and no rating prompt.
+    var promotedPurchaseBusy: Bool { promotedPurchaseActive || entitlements.pendingIntentProductID != nil }
+
+    /// What is on screen now, for `PromotedPurchase.screenIsFree`.
+    var promotedPurchaseScreen: PromotedPurchase.Screen {
+        .init(onboarding: !onboarding.isComplete, sheetUp: adFormats.sheetUp,
+              adUp: ads.isPresentingOrPreparing || adFormats.cue != .hidden, badgeMoment: shownBadge != nil,
+              transacting: entitlements.isTransacting)
+    }
+
     /// The treatment last seen, so a change to `.none` (Plus went live, an under-13 answer) releases cached ads (H5).
     var lastAdTreatment: AdTreatment?
 
@@ -548,6 +561,9 @@ final class AppModel {
         adsEnabled && entitlements.hasLoaded && adTreatment != .none
     }
 
+    /// Checked right before an interstitial or a rewarded ad: never while a promoted purchase waits or runs.
+    var mayStillShowFullScreenAd: Bool { mayStillLoadAds && !promotedPurchaseBusy }
+
     /// Banner shows on Home and Garden only, from the second session, for free players who are not young.
     var showBanner: Bool {
         adsEnabled && onboarding.isComplete && decide(.banner(.home)).isYes
@@ -557,7 +573,7 @@ final class AppModel {
     func adBeforeNextRound() async {
         guard adsEnabled, case .yes(let t) = decide(.interstitial(.oneMore)) else { return }
         await ads.prepare(treatment: t, isStillAllowed: { self.mayStillLoadAds })
-        if await ads.showInterstitial(isStillAllowed: { self.mayStillLoadAds }) { recordFullScreen(kind: .interstitial(.oneMore)) }
+        if await ads.showInterstitial(isStillAllowed: { self.mayStillShowFullScreenAd }) { recordFullScreen(kind: .interstitial(.oneMore)) }
     }
 
     /// True when tapping "One more" on the resting card would try an ad, so the card can say so beside the button.
@@ -608,7 +624,7 @@ final class AppModel {
             guard adNoteShown, case .yes(let t) = decide(.interstitial(.playSoonAfterEnough)) else { return false }
             await ads.prepare(treatment: t, isStillAllowed: { self.mayStillLoadAds })
             // An ad that cannot play (not loaded, offline, refused) brings the nudge, never a wait.
-            guard mayStillLoadAds, await ads.showInterstitial(isStillAllowed: { self.mayStillLoadAds }) else { return false }
+            guard mayStillLoadAds, await ads.showInterstitial(isStillAllowed: { self.mayStillShowFullScreenAd }) else { return false }
             recordFullScreen(kind: .interstitial(.playSoonAfterEnough))
             return true
         }
@@ -644,7 +660,7 @@ final class AppModel {
             // Consent declined or not resolved: the SDK never started, so a video row would do nothing. Hide the
             // video rows for this visit (the free rows for Plus, under 13 and unknown age are not on this path).
             guard ads.started else { adSession.rewardedLoadFailed = true; return false }
-            let outcome = await ads.showRewarded(perk, isStillAllowed: { self.mayStillLoadAds })
+            let outcome = await ads.showRewarded(perk, isStillAllowed: { self.mayStillShowFullScreenAd })
             if outcome.shown { recordFullScreen(kind: .rewarded(perk)) }
             adSession.rewardedLoadFailed = ads.rewardedLoadFailed
             guard outcome.earned else { return false }

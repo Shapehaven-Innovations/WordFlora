@@ -64,7 +64,7 @@ struct SeasonsView: View {
                         Text(busy ? "One moment…" : "\(PackCatalog.Copy.buy) \(pack.name)")
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(PrimaryButtonStyle()).disabled(busy)
+                    .buttonStyle(PrimaryButtonStyle()).disabled(busy || store.isTransacting)
                     .accessibilityIdentifier("seasons.buy")
                 }
                 if let message {
@@ -98,7 +98,7 @@ struct SeasonsView: View {
             case .pending: message = PackCatalog.Copy.pending
             case .awaitingApproval: message = PackCatalog.Copy.awaitingApproval
             case .cancelled: message = nil
-            case .failed: message = PackCatalog.Copy.failed
+            case .failed, .notLoaded: message = PackCatalog.Copy.failed
             }
         }
     }

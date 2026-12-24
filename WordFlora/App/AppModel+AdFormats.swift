@@ -3,11 +3,10 @@ import SwiftUI
 /// What one return check did (unit tests read it; the app ignores it).
 enum AppOpenOutcome: Equatable { case notTried, noCue(AdBlock), skipped, lifted, shown }
 
-/// G4b wiring (docs/pm/g4b-builder-brief.md): the return cue and app-open ad, the native Shed card and the collapsible
-/// Garden banner. Every decision goes through `AdPolicy.decide` (with `AdFormatRules` for what decide cannot see), so
-/// under 13, an unknown age and Plus never get a cue, a card or a collapsible request, and the SDK never starts for
-/// them. App open and native start the SDK only through `startIfConsentAlreadyResolved` (H1): no consent form and no
-/// tracking prompt ever comes from them.
+/// G4b wiring (docs/pm/g4b-builder-brief.md): the return cue and app-open ad, and the native Shed card. Every decision
+/// goes through `AdPolicy.decide` (with `AdFormatRules` for what decide cannot see), so under 13, an unknown age and
+/// Plus never get a cue or a card, and the SDK never starts for them. App open and native start the SDK only through
+/// `startIfConsentAlreadyResolved` (H1): no consent form and no tracking prompt ever comes from them.
 extension AppModel {
     // MARK: Consent answers (H1)
 
@@ -177,32 +176,6 @@ extension AppModel {
         i.reduceMotion = i.reduceMotion || reduceMotion
         return NativeAdRules.shows(i, slot: adFormats.nativeSlot)
     }
-
-    // MARK: Collapsible Garden banner (spec 1.3)
-
-    /// True when this Garden banner should be requested with the collapsible extras: the Garden banner is eligible, the
-    /// third visit or later, once per ad visit and twice a day, not in Calm or Quiet Garden, and never with VoiceOver,
-    /// Switch Control or an accessibility text size (those players get the ordinary banner). Marks the request made.
-    func requestCollapsibleIfEligible(accessibilityTextSize: Bool) -> Bool {
-        guard adsEnabled else { return false }
-        var i = adInputs()
-        i.voiceOverOrSwitchControl = adFormats.assistiveTechOn
-        i.accessibilityTextSize = accessibilityTextSize
-        let requested = adFormats.collapsibleRequestedVisit == adSession.startedAt
-        guard CollapsibleRules.wantsCollapsible(i, requestedThisVisit: requested) else { return false }
-        adFormats.collapsibleRequestedVisit = adSession.startedAt
-        return true
-    }
-
-    /// The Garden banner received an ad; counted only when it really is collapsible.
-    func noteGardenBannerReceived(isCollapsible: Bool) {
-        guard isCollapsible else { return }
-        var s = adSession
-        var l = adLedger
-        CollapsibleRules.record(isCollapsible: true, session: &s, ledger: &l)
-        adSession = s
-        adLedger = l
-    }
 }
 
 #if DEBUG
@@ -212,7 +185,6 @@ enum AdFormatsUITestFixtures {
     static func apply(args: [String], to model: AppModel) {
         if args.contains("-uitest-appopen-never") { model.adFormats.fakeAppOpenNeverArrives = true }
         if args.contains("-uitest-native-video") { model.adFormats.fakeNativeVideo = true }
-        if args.contains("-uitest-voiceover") { model.adFormats.assistiveOverride = true }
         if args.contains("-uitest-link-launch") { model.noteAdLinkLaunch() }
         if args.contains("-uitest-appopen-away") {
             // A cold launch five hours after the last background (the cue's own rules still apply).

@@ -2,7 +2,7 @@
 # Check ad ids (WordFlora app target, Run Script build phase, after Info.plist is processed).
 #
 # Fails a RELEASE build when the built Info.plist would ship Google's test ad ids or a broken id:
-#   - any of the nine AdMob unit keys or GADApplicationIdentifier is missing, empty or an unresolved $(...)
+#   - any of the eight AdMob unit keys or GADApplicationIdentifier is missing, empty or an unresolved $(...)
 #   - any of them contains Google's test publisher number (this is what happens when Config/Ads.local.xcconfig,
 #     which holds the real ids under [config=Release] and is git-ignored, is missing: Ads.xcconfig includes it
 #     with #include?, so without it a Release build silently carries the test ids)
@@ -41,7 +41,7 @@ if [ ! -f "$PLIST" ]; then
 fi
 
 TEST_PUB="3940256099942544"
-UNIT_KEYS="AdMobBannerUnitID AdMobBannerGardenUnitID AdMobBannerGardenCollapsibleUnitID AdMobInterstitialUnitID AdMobRewardedUnitID AdMobRewardedHintUnitID AdMobRewardedWakeUnitID AdMobAppOpenUnitID AdMobNativeUnitID"
+UNIT_KEYS="AdMobBannerUnitID AdMobBannerGardenUnitID AdMobInterstitialUnitID AdMobRewardedUnitID AdMobRewardedHintUnitID AdMobRewardedWakeUnitID AdMobAppOpenUnitID AdMobNativeUnitID"
 fail=0
 
 check() { # key, regex
@@ -66,5 +66,5 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 stamp
-echo "Check ad ids: Release ids present for the nine unit keys and the app id; no Google test id."
+echo "Check ad ids: Release ids present for the eight unit keys and the app id; no Google test id."
 exit 0

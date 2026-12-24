@@ -274,14 +274,14 @@ final class GameViewModelTests: XCTestCase {
     }
 
     func testTheHelloToastTickReadsOnTheToastInBothModes() {
-        let light = UITraitCollection(userInterfaceStyle: .light), dark = UITraitCollection(userInterfaceStyle: .dark)
-        func hex(_ c: Color, _ t: UITraitCollection) -> UInt32 {
-            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            UIColor(c).resolvedColor(with: t).getRed(&r, green: &g, blue: &b, alpha: &a)
+        // Not through UIColor(Color): on iOS 17.5 it drops the dark variant, though the drawn colour is right.
+        func hex(_ c: Color, _ scheme: ColorScheme) -> UInt32 {
+            var env = EnvironmentValues(); env.colorScheme = scheme
+            let v = c.resolve(in: env), r = v.red, g = v.green, b = v.blue
             return UInt32((r * 255).rounded()) << 16 | UInt32((g * 255).rounded()) << 8 | UInt32((b * 255).rounded())
         }
-        XCTAssertEqual(hex(LifePalette.toastTick, light), 0x9BCB3C)
-        XCTAssertEqual(hex(LifePalette.toastTick, dark), 0x2E7D32)
+        XCTAssertEqual(hex(LifePalette.toastTick, .light), 0x9BCB3C)
+        XCTAssertEqual(hex(LifePalette.toastTick, .dark), 0x2E7D32)
     }
 
     // MARK: resting (loss)

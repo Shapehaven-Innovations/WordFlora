@@ -42,6 +42,8 @@ final class AdsService {
     private var presenting = false
     /// True while a full-screen ad is up or any ad is loading.
     var isBusyWithAd: Bool { presenting || preparing || loadingInterstitial || !loadingRewarded.isEmpty }
+    /// An ad is up, or its setup is running (which may show the consent form or the tracking prompt).
+    var isPresentingOrPreparing: Bool { presenting || preparing }
     /// Set by `releaseAll()` (treatment became `.none`: Plus, or an age answer under 13): nothing loads or shows
     /// until a later `prepare` with an allowed treatment.
     private(set) var suspended = false
@@ -313,33 +315,6 @@ final class AdsService {
     /// unless `-uitest-ads-fake-withhold`. The SDK never starts in this mode.
     var fake = false
     var fakeWithholdsReward = false
-
-    /// One-off live probe for the collapsible test id (g4a brief 3.1 [verify]), Debug only. Loads one banner with
-    /// `["collapsible": "bottom"]` on the Debug (test) collapsible id and reports whether it loaded and was collapsible.
-    static func debugProbeCollapsibleTestID(in root: UIViewController) async -> (loaded: Bool, collapsible: Bool)? {
-        let id = unitID(.bannerGardenCollapsible)
-        guard id.contains(AdUnit.googleTestPublisher) else { return nil }        // never a real id
-        MobileAds.shared.requestConfiguration.maxAdContentRating = .general
-        _ = await MobileAds.shared.start()
-        let banner = BannerView(adSize: largeAnchoredAdaptiveBanner(width: root.view.bounds.width))
-        banner.adUnitID = id
-        banner.rootViewController = root
-        root.view.addSubview(banner)
-        let probe = CollapsibleProbe(); banner.delegate = probe
-        let request = Request()
-        let extras = Extras(); extras.additionalParameters = ["collapsible": "bottom"]
-        request.register(extras)
-        banner.load(request)
-        for _ in 0..<60 where probe.result == nil { try? await Task.sleep(nanoseconds: 500_000_000) }
-        banner.removeFromSuperview()
-        return probe.result
-    }
-
-    private final class CollapsibleProbe: NSObject, BannerViewDelegate {
-        var result: (loaded: Bool, collapsible: Bool)?
-        func bannerViewDidReceiveAd(_ bannerView: BannerView) { result = (true, bannerView.isCollapsible) }
-        func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) { result = (false, false) }
-    }
 
     private func fakePresent(reward: Bool, allowOwnSheet: Bool = false) async -> (shown: Bool, earned: Bool) {
         guard let vc = Self.presentationAnchor(allowOwnSheet: allowOwnSheet) else { return (false, false) }

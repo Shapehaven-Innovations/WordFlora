@@ -217,28 +217,21 @@ final class TextFitLayoutTests: XCTestCase {
         }
     }
 
-    /// A plan card: the card (16 pt padding) in the page gutters, the choice circle (about one body em) and a 10 pt gap.
-    func testPlusCardPricesAndTitles() {
-        let prices = [PaywallCopy.priceLine("$12.99", choice: .yearly), PaywallCopy.priceLine("$3.99", choice: .monthly),
-                      PaywallCopy.priceLine("$34.99", choice: .lifetime)]
-        XCTAssertEqual(prices.first, "$12.99 a year")
-        for screen in screens {
-            for (cat, dts) in sizes {
-                let circle = font(.body, .regular, cat).pointSize * 1.25
-                let room = screen - 2 * Space.gutter - 2 * Space.card - 10 - circle
-                for (lines, style) in [(prices, Font.TextStyle.headline), (["Yearly", "Monthly", PlusPlan.lifetimeName], .headline)] {
-                    let w = widestWord(lines, font(style, .semibold, cat))
-                    XCTAssertLessThanOrEqual(w.1, room, "plus card, \(Int(screen)) pt, \(dts): '\(w.0)' needs \(w.1) of \(room)")
-                }
-                let w = widestWord([PaywallCopy.lifetimeLine, "About $1.08 a month · save 73%", "3 days free to start"], font(.caption, .regular, cat))
-                XCTAssertLessThanOrEqual(w.1, room, "plus card line, \(Int(screen)) pt, \(dts): '\(w.0)'")
-            }
-        }
+    /// The Plus card (16 pt padding) in the page gutters, its button 4 pt in from the card's edge, and the pots' names:
+    /// three across, one under the other beside the pot at the accessibility sizes.
+    func testPlusCardPriceAndPots() {
+        let copy = PaywallCopy.lifetime(displayPrice: "$7.99")
+        let card: (CGFloat, DynamicTypeSize) -> CGFloat = { s, _ in s - 2 * Space.gutter - 2 * Space.card }
+        check("plus name", [copy.headline, PaywallCopy.ownedLifetime], style: .headline, weight: .semibold, room: card)
+        check("plus price", [copy.price], style: .title2, weight: .bold, room: card)
+        check("plus button", [copy.cta], style: .title3, weight: .bold, room: { s, d in card(s, d) - 8 })
+        check("plus fine print", [copy.finePrint], style: .caption, room: card)
+        check("plus loading", [PaywallCopy.loadingPrice], style: .callout, weight: .semibold, room: card)
+        check("keep for good", [PaywallCopy.ownForGood("$7.99")], style: .body, weight: .semibold, room: { s, _ in s - 2 * Space.gutter - 32 })
+        check("plus pots", PotCatalog.plusPots.map(\.name), style: .caption, weight: .semibold,
+              room: { s, d in d.isAccessibilitySize ? s - 2 * Space.gutter - PlusView.potWidth - 12 : (s - 2 * Space.gutter - 16) / 3 })
         check("plus title", [PlusPlan.groupName], style: .largeTitle, weight: .bold, room: { s, _ in s - 2 * Space.gutter })
         check("plus footer", ["Terms of Use", "Privacy Policy", "Manage subscription", PaywallCopy.redeem, PaywallCopy.restore],
               style: .footnote, room: { s, d in d.isAccessibilitySize ? s - 2 * Space.gutter : (s - 2 * Space.gutter - 8) / 2 })
-        // The button: 16 pt card-wide style, 12 pt padding each side.
-        check("plus button", [PaywallCopy.trialCTA, "Subscribe", "Buy Plus Forever", PaywallCopy.loadingPrices],
-              style: .title3, weight: .bold, room: { s, _ in s - 2 * Space.gutter - 24 })
     }
 }

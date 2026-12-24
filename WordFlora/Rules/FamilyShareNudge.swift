@@ -36,12 +36,10 @@ enum FamilyShareNudge {
     }
 
     enum Copy {
-        /// The grown-ups' note (under 13 and unknown age). Written to the grown-up, never to the child.
-        static let grownUpLine = "Plus covers the whole family. Grown-ups: turn on Family Sharing in Apple Family settings and everyone in your family gets Plus, ads off, garden synced."
+        /// The grown-ups' note (under 13 and unknown age). Written to the grown-up, never to the child. Nobody who sees
+        /// it ever gets an ad, so it does not mention them.
+        static let grownUpLine = "Plus covers the whole family. Grown-ups: turn on Family Sharing in Apple Family settings and everyone in your family gets Plus and a synced garden."
         static let grownUpButton = "About Plus for families"
-        /// On a Mac there are no ads to turn off.
-        static let grownUpLineMac = "Plus covers the whole family. Grown-ups: turn on Family Sharing in Apple Family settings and everyone in your family gets Plus and a synced garden."
-        static func grownUpLine(isMac: Bool) -> String { isMac ? grownUpLineMac : grownUpLine }
         static var all: [String] { [grownUpLine, grownUpButton] }
     }
 }

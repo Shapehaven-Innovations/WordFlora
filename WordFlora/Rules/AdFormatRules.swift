@@ -1,9 +1,9 @@
 import Foundation
 
-// G4b: the pure rules around the three new formats (docs/pm/g4b-builder-brief.md sections 2 to 4). Every format still
+// G4b: the pure rules around the two new formats (docs/pm/g4b-builder-brief.md sections 2 to 4). Every format still
 // goes through `AdPolicy.decide`, which checks the age-and-Plus treatment first; these helpers only add what decide
-// cannot see (the screen the player is on, a cached treatment before the store answers, a cached native ad, the
-// collapsible handoff). No age or Plus check lives here except through `AdPolicy.treatment`.
+// cannot see (the screen the player is on, a cached treatment before the store answers, a cached native ad). No age or
+// Plus check lives here except through `AdPolicy.treatment`.
 
 /// The consent answers the formats read (ruling H1: app open and native never ask; they only read what is settled).
 struct AdConsentSnapshot: Equatable {
@@ -99,31 +99,6 @@ enum AppOpenFlow {
         guard case .cue(_, false) = start(i, cachedTreatment: nil, screen: screen, caps: caps) else { return false }
         return true
     }
-}
-
-// MARK: Collapsible Garden banner (spec 1.3)
-
-enum CollapsibleRules {
-    /// True: the first Garden banner request of this ad visit carries the collapsible extras. False: the ordinary
-    /// Garden banner (VoiceOver, Switch Control, the accessibility text sizes, Calm and Quiet Garden all get it).
-    static func wantsCollapsible(_ i: AdInputs, requestedThisVisit: Bool, caps: AdCaps = .current) -> Bool {
-        guard !requestedThisVisit, AdPolicy.decide(.banner(.garden), i, caps: caps).isYes else { return false }
-        return AdPolicy.decide(.collapsible, i, caps: caps).isYes
-    }
-
-    /// Counted only when Google really returned a collapsible ad (a plain one can come back for the same request).
-    static func record(isCollapsible: Bool, session: inout AdSessionState, ledger: inout AdLedger) {
-        guard isCollapsible else { return }
-        session.collapsibleShown += 1
-        ledger.collapsible += 1
-    }
-
-    /// Option (a): one banner view has one unit id. A plain ad from the collapsible unit (refresh off) is swapped for
-    /// the Garden unit at once; a collapsible one stays until it is collapsed or the refresh interval passes.
-    static func swapNow(requestedCollapsible: Bool, isCollapsible: Bool) -> Bool { requestedCollapsible && !isCollapsible }
-
-    /// The Garden unit's refresh interval; a collapsed collapsible ad is swapped after this long at most.
-    static let swapAfter: TimeInterval = 60
 }
 
 // MARK: Native Shed card (spec 1.4)

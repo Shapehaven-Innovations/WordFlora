@@ -84,6 +84,15 @@ final class FamilyShareNudgeTests: XCTestCase {
         XCTAssertEqual(FamilyShareNudge.Copy.all, [FamilyShareNudge.Copy.grownUpLine, FamilyShareNudge.Copy.grownUpButton])
         let grownUp = FamilyShareNudge.Copy.grownUpLine + " " + FamilyShareNudge.Copy.grownUpButton
         XCTAssertTrue(FamilyShareNudge.Copy.grownUpLine.contains("Grown-ups:"), "addressed to the grown-up")
+        XCTAssertEqual(FamilyShareNudge.Copy.grownUpLine,
+                       "Plus covers the whole family. Grown-ups: turn on Family Sharing in Apple Family settings and everyone in your family gets Plus and a synced garden.")
+        // Only players who never see ads get the note, so it never mentions them.
+        for band: AgeBand? in [nil, .under13, .thirteenPlus, .eighteenPlus] {
+            let audience = FamilyShareNudge.audience(ageBand: band, hasPlus: false, quietGarden: false, placement: .settings,
+                                                     lastGrownUpShownAt: nil, now: .now)
+            XCTAssertEqual(audience == .grownUp, !PlusEntry.seesAds(ageBand: band, isMac: false))
+        }
+        XCTAssertNil(grownUp.range(of: #"\bads?\b"#, options: [.regularExpression, .caseInsensitive]))
         // No pressure or "ask your parents" lines, no countdowns, no prices.
         for word in ["ask your", "parents", "today", "now", "hurry", "$", "free", "!"] {
             XCTAssertFalse(grownUp.lowercased().contains(word), word)

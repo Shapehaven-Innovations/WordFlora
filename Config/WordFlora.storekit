@@ -15,13 +15,13 @@
   ],
   "products" : [
     {
-      "displayPrice" : "34.99",
+      "displayPrice" : "7.99",
       "familyShareable" : true,
       "internalID" : "6745000003",
       "localizations" : [
         {
-          "description" : "No ads, iCloud sync and Plus pots. Pay once, no renewals.",
-          "displayName" : "Plus Forever",
+          "description" : "No ads, iCloud sync and Plus pots. Pay once.",
+          "displayName" : "WordFlora Plus",
           "locale" : "en_US"
         }
       ],

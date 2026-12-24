@@ -3,7 +3,7 @@ import SwiftData
 @testable import WordFlora
 
 /// G4b service wiring (brief section 6, items 5 and 6; extends the B1 spy in AdsServiceWiringTests): the real callers
-/// `showAppOpenIfEligible`, `loadNativeIfEligible` and `requestCollapsibleIfEligible` never reach the SDK, the consent
+/// `showAppOpenIfEligible` and `loadNativeIfEligible` never reach the SDK, the consent
 /// form or the tracking prompt for an unknown age, under 13 or Plus; teens get `.teen` and never the tracking prompt;
 /// app open and native never ask for consent; H4 on a cold launch; and the counts each format records.
 /// The SDK is offline or the Debug fake in every test: no real ad request is ever made.
@@ -33,7 +33,6 @@ final class AdFormatsWiringTests: XCTestCase {
         app.adFormats.linkSettle = 0
         app.adFormats.consentOverride = consent
         app.adFormats.sheetOverride = false
-        app.adFormats.assistiveOverride = false
         var l = app.adLedger
         l.lastBackgroundAt = Self.noon.addingTimeInterval(-5 * 3600)
         app.adLedger = l
@@ -63,7 +62,6 @@ final class AdFormatsWiringTests: XCTestCase {
                 let outcome = await app.showAppOpenIfEligible()
                 XCTAssertEqual(outcome, .noCue(.ageOrPlus), label)
                 _ = await app.loadNativeIfEligible()
-                XCTAssertFalse(app.requestCollapsibleIfEligible(accessibilityTextSize: false), label)
                 XCTAssertFalse(app.shedShowsSponsored(reduceMotion: false), label)
                 app.refreshAdConsent()
                 XCTAssertFalse(app.adSession.consentResolved, label)
@@ -308,46 +306,6 @@ final class AdFormatsWiringTests: XCTestCase {
         app.adFormatsTreatmentCheck()
         XCTAssertEqual(app.adFormats.nativeReleaseCount, 1)
         XCTAssertNil(app.adFormats.nativeContent)
-    }
-
-    // MARK: Collapsible through the model
-
-    func testTheCollapsibleRequestIsOncePerVisitCountedOnlyWhenCollapsibleAndTwiceADay() throws {
-        var clock = Self.noon
-        let app = try makeApp(.eighteenPlus, now: { clock })
-        XCTAssertTrue(app.requestCollapsibleIfEligible(accessibilityTextSize: false))
-        XCTAssertFalse(app.requestCollapsibleIfEligible(accessibilityTextSize: false), "no second request this visit")
-        app.noteGardenBannerReceived(isCollapsible: false)
-        XCTAssertEqual(app.adSession.collapsibleShown, 0, "a plain ad is not counted")
-        app.noteGardenBannerReceived(isCollapsible: true)
-        XCTAssertEqual(app.adSession.collapsibleShown, 1)
-        XCTAssertEqual(app.adLedger.collapsible, 1)
-        for _ in 0..<2 {
-            app.noteAdBackground()
-            clock = clock.addingTimeInterval(31 * 60)
-            app.noteAdActive()                                      // a new ad visit
-            if app.adLedger.collapsible < 2 {
-                XCTAssertTrue(app.requestCollapsibleIfEligible(accessibilityTextSize: false))
-                app.noteGardenBannerReceived(isCollapsible: true)
-            } else {
-                XCTAssertFalse(app.requestCollapsibleIfEligible(accessibilityTextSize: false), "third in the day")
-            }
-        }
-        XCTAssertEqual(app.adLedger.collapsible, 2)
-        XCTAssertEqual(app.ads.prepareCount, 0, "the collapsible decision never starts the SDK itself")
-    }
-
-    func testAssistiveTechAndAccessibilitySizesGetThePlainBanner() throws {
-        let ax = try makeApp(.eighteenPlus)
-        XCTAssertFalse(ax.requestCollapsibleIfEligible(accessibilityTextSize: true))
-        XCTAssertTrue(ax.decide(.banner(.garden)).isYes)
-        let vo = try makeApp(.eighteenPlus)
-        vo.adFormats.assistiveOverride = true
-        XCTAssertFalse(vo.requestCollapsibleIfEligible(accessibilityTextSize: false))
-        XCTAssertTrue(vo.decide(.banner(.garden)).isYes)
-        let early = try makeApp(.eighteenPlus)
-        early.settings.completedSessions = 2
-        XCTAssertFalse(early.requestCollapsibleIfEligible(accessibilityTextSize: false))
     }
 
     // MARK: Consent answers

@@ -220,8 +220,6 @@
 	<string>$(ADMOB_REWARDED_ID)</string>
 	<key>AdMobBannerGardenUnitID</key>
 	<string>$(ADMOB_BANNER_GARDEN_ID)</string>
-	<key>AdMobBannerGardenCollapsibleUnitID</key>
-	<string>$(ADMOB_BANNER_GARDEN_COLLAPSIBLE_ID)</string>
 	<key>AdMobRewardedHintUnitID</key>
 	<string>$(ADMOB_REWARDED_HINT_ID)</string>
 	<key>AdMobRewardedWakeUnitID</key>

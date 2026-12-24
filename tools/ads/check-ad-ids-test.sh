@@ -5,13 +5,13 @@ SCRIPT=${0:A:h}/check-ad-ids.sh
 S=$(mktemp -d)
 trap 'rm -rf $S' EXIT
 mkdir -p $S/app
-KEYS=(AdMobBannerUnitID AdMobBannerGardenUnitID AdMobBannerGardenCollapsibleUnitID AdMobInterstitialUnitID AdMobRewardedUnitID AdMobRewardedHintUnitID AdMobRewardedWakeUnitID AdMobAppOpenUnitID AdMobNativeUnitID)
+KEYS=(AdMobBannerUnitID AdMobBannerGardenUnitID AdMobInterstitialUnitID AdMobRewardedUnitID AdMobRewardedHintUnitID AdMobRewardedWakeUnitID AdMobAppOpenUnitID AdMobNativeUnitID)
 P=$S/app/Info.plist
 mk() { # publisher number
   rm -f $P
   /usr/libexec/PlistBuddy -c "Add :GADApplicationIdentifier string ca-app-pub-$1~1234567890" $P >/dev/null
   local i=1
-  for k in $KEYS; do /usr/libexec/PlistBuddy -c "Add :$k string ca-app-pub-$1/12345678$i$i" $P >/dev/null; i=$(( i < 9 ? i + 1 : 9 )); done
+  for k in $KEYS; do /usr/libexec/PlistBuddy -c "Add :$k string ca-app-pub-$1/12345678$i$i" $P >/dev/null; i=$(( i < 8 ? i + 1 : 8 )); done
 }
 run() { env -i PATH=/usr/bin:/bin CONFIGURATION=$1 TARGET_BUILD_DIR=$S INFOPLIST_PATH=app/Info.plist DERIVED_FILE_DIR=$S/d ${=2} /bin/sh $SCRIPT >/dev/null 2>&1; echo $?; }
 fails=0

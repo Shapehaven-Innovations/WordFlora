@@ -20,13 +20,13 @@ enum BannerSlot: Equatable, CaseIterable { case home, garden }
 enum RewardedPerk: String, Codable, CaseIterable { case water, hint, wake }
 
 enum AdFormat: Equatable {
-    case banner(BannerSlot), collapsible, interstitial(AdGate.Choice), appOpen, native, rewarded(RewardedPerk)
+    case banner(BannerSlot), interstitial(AdGate.Choice), appOpen, native, rewarded(RewardedPerk)
 
     /// Full-screen: interstitial, app open, rewarded.
     var isFullScreen: Bool {
         switch self {
         case .interstitial, .appOpen, .rewarded: true
-        case .banner, .collapsible, .native: false
+        case .banner, .native: false
         }
     }
 
@@ -45,7 +45,6 @@ struct AdSessionState: Equatable {
     var fullScreenShown = 0            // interstitial + app open + rewarded this visit
     var pushedShown = 0                // interstitial + app open this visit
     var rewardedShown = 0
-    var collapsibleShown = 0
     var lastBackgroundAt: Date?        // for app open
     var roundWasInProgressAtBackground = false
     var launchedFromLink = false       // URL, widget, notification, App Shortcut, Siri
@@ -88,8 +87,6 @@ struct AdInputs: Equatable {
     var lastRoundWasLoss = false
     var pendingCeremony = false
     var reduceMotion = false
-    var voiceOverOrSwitchControl = false
-    var accessibilityTextSize = false
     /// The Plus page or the Seasons page is the current screen: no ad of any kind there.
     var onPaywall = false
     /// A sheet that is not our own ad is up (StoreKit purchase, consent form, tracking prompt, offer code, manage
@@ -123,7 +120,7 @@ enum AdDecision: Equatable {
 
 enum AdBlock: Equatable {
     case ageOrPlus, notLoaded, onboarding, grace, puzzle, quiet, calm, night, daily, loss, ceremony,
-         consentPending, firstSession, background, link, gap, dayCap, sessionCap, formatCap, accessibility, notApplicable,
+         consentPending, firstSession, background, link, gap, dayCap, sessionCap, formatCap, notApplicable,
          paywall, sheetUp, noFill
 }
 
@@ -160,9 +157,9 @@ enum AdPolicy {
         return .yes(t)
     }
 
-    /// The calm guarantees every format obeys (spec 0.3), after the treatment. Static formats (banner, collapsible,
-    /// native) live only on Home, Garden and the Shed, never on the puzzle screen, so a round left open in the
-    /// background does not hide them; the Home and Garden banner keeps exactly today's `showBanner` rules (spec 1.5).
+    /// The calm guarantees every format obeys (spec 0.3), after the treatment. Static formats (banner, native) live only
+    /// on Home, Garden and the Shed, never on the puzzle screen, so a round left open in the background does not hide
+    /// them; the Home and Garden banner keeps exactly today's `showBanner` rules (spec 1.5).
     private static func commonBlock(_ f: AdFormat, _ i: AdInputs) -> AdBlock? {
         if !i.entitlementsLoaded { return .notLoaded }
         if !i.onboardingComplete { return .onboarding }
@@ -183,15 +180,6 @@ enum AdPolicy {
         switch f {
         case .banner:
             return i.completedSessions >= 1 ? nil : .firstSession
-        case .collapsible:
-            if i.completedSessions < 1 { return .firstSession }
-            if i.completedSessions < caps.collapsibleMinSessions { return .grace }
-            if i.calm { return .calm }
-            if i.quietGarden { return .quiet }
-            if i.voiceOverOrSwitchControl || i.accessibilityTextSize { return .accessibility }
-            if i.session.collapsibleShown >= caps.collapsiblePerSession { return .sessionCap }
-            if i.ledger.collapsible >= caps.collapsiblePerDay { return .formatCap }
-            return nil
         case .interstitial(let choice):
             var c = i.interstitial
             c.choice = choice
