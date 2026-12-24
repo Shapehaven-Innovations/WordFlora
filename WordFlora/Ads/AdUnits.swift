@@ -1,11 +1,10 @@
 import Foundation
 
-/// The nine AdMob unit keys (Info.plist, filled from Config/Ads.xcconfig; real ids only in the git-ignored local file
+/// The eight AdMob unit keys (Info.plist, filled from Config/Ads.xcconfig; real ids only in the git-ignored local file
 /// for Release). Pure, so the fallback chain is unit-tested without the SDK (docs/pm/admob-ad-ids-review.md 1.2).
 enum AdUnit: String, CaseIterable {
     case banner = "AdMobBannerUnitID"
     case bannerGarden = "AdMobBannerGardenUnitID"
-    case bannerGardenCollapsible = "AdMobBannerGardenCollapsibleUnitID"
     case interstitial = "AdMobInterstitialUnitID"
     case rewarded = "AdMobRewardedUnitID"
     case rewardedHint = "AdMobRewardedHintUnitID"
@@ -17,12 +16,11 @@ enum AdUnit: String, CaseIterable {
     static let appIDKey = "GADApplicationIdentifier"
 
     /// Same-format fallback only (an ad unit only ever fills its own format):
-    /// Garden -> Home banner; collapsible -> Garden -> Home; hint and wake -> water rewarded;
-    /// app open and native have none, so an empty id switches that format off.
+    /// Garden -> Home banner; hint and wake -> water rewarded; app open and native have none, so an empty id switches
+    /// that format off.
     var fallback: AdUnit? {
         switch self {
         case .bannerGarden: .banner
-        case .bannerGardenCollapsible: .bannerGarden
         case .rewardedHint, .rewardedWake: .rewarded
         case .banner, .interstitial, .rewarded, .appOpen, .native: nil
         }

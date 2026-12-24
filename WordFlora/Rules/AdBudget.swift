@@ -17,10 +17,6 @@ struct AdCaps: Equatable {
     var appOpenMinBackground: TimeInterval = 4 * 3600
     var appOpenMinSessions = 3
     var appOpenLoadBudget: TimeInterval = 2.5
-    // Collapsible Garden banner (G4b)
-    var collapsiblePerSession = 1
-    var collapsiblePerDay = 2
-    var collapsibleMinSessions = 3
     // Native Shed card (G4b); Google's native ads expire after an hour, 30 min is the safe reuse
     var nativeMinSessions = 2
     var nativeReuse: TimeInterval = 1800
@@ -62,7 +58,7 @@ struct AdCaps: Equatable {
         if args.contains("-uitest-adcaps-fast") {
             c.gapToPushed = 5; c.gapToRewarded = 1; c.gapToAppOpen = 5; c.appOpenMinBackground = 2
             c.nativeLoadGap = 1; c.sessionBreak = 2
-            c.appOpenMinSessions = 0; c.collapsibleMinSessions = 0; c.nativeMinSessions = 0
+            c.appOpenMinSessions = 0; c.nativeMinSessions = 0
         }
         if let i = args.firstIndex(of: "-adcaps"), i + 1 < args.count {
             for pair in args[i + 1].split(separator: ",") {
@@ -88,9 +84,6 @@ struct AdCaps: Equatable {
         case "appOpenMinBackground": appOpenMinBackground = v
         case "appOpenMinSessions": appOpenMinSessions = n
         case "appOpenLoadBudget": appOpenLoadBudget = v
-        case "collapsiblePerSession": collapsiblePerSession = n
-        case "collapsiblePerDay": collapsiblePerDay = n
-        case "collapsibleMinSessions": collapsibleMinSessions = n
         case "nativeMinSessions": nativeMinSessions = n
         case "nativeLoadGap": nativeLoadGap = v
         case "nativeLoadsPerDay": nativeLoadsPerDay = n
@@ -112,7 +105,7 @@ struct AdCaps: Equatable {
 /// second device resets only this split; the synced day caps on the profile stay the backstop.
 struct AdLedger: Codable, Equatable {
     var day = 0                              // yyyymmdd local; every count below resets when it changes
-    var appOpen = 0, collapsible = 0, nativeLoads = 0, fullScreen = 0
+    var appOpen = 0, nativeLoads = 0, fullScreen = 0
     var adWater = 0, adHint = 0, adWake = 0
     var freeWater = 0, freeHint = 0, freeWake = 0
     var lastFullScreenAt: Date?, lastAppOpenAt: Date?, lastNativeLoadAt: Date?, lastBackgroundAt: Date?
@@ -171,7 +164,7 @@ struct AdLedger: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case day, appOpen, collapsible, nativeLoads, fullScreen, adWater, adHint, adWake, freeWater, freeHint, freeWake
+        case day, appOpen, nativeLoads, fullScreen, adWater, adHint, adWake, freeWater, freeHint, freeWake
         case lastFullScreenAt, lastAppOpenAt, lastNativeLoadAt, lastBackgroundAt, whisperBanked, cachedTreatment
     }
 
@@ -180,7 +173,7 @@ struct AdLedger: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func int(_ k: CodingKeys) -> Int { (try? c.decodeIfPresent(Int.self, forKey: k)) ?? 0 }
         func date(_ k: CodingKeys) -> Date? { (try? c.decodeIfPresent(Date.self, forKey: k)) ?? nil }
-        day = int(.day); appOpen = int(.appOpen); collapsible = int(.collapsible); nativeLoads = int(.nativeLoads)
+        day = int(.day); appOpen = int(.appOpen); nativeLoads = int(.nativeLoads)
         fullScreen = int(.fullScreen); adWater = int(.adWater); adHint = int(.adHint); adWake = int(.adWake)
         freeWater = int(.freeWater); freeHint = int(.freeHint); freeWake = int(.freeWake)
         lastFullScreenAt = date(.lastFullScreenAt); lastAppOpenAt = date(.lastAppOpenAt)

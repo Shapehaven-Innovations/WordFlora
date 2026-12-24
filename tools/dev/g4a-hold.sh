@@ -4,7 +4,7 @@
 # real/TEST/EMPTY, counts and equal/not equal only.
 #
 # Usage: SIM=<udid> [WT=<worktree>] [OUT=<dir>] [LOCKED=1] zsh tools/dev/g4a-hold.sh [step ...]
-#   steps: build unit ui shots probe release   (default: all, in that order)
+#   steps: build unit ui shots release   (default: all, in that order)
 #   WT   the checkout to build (default: this repo's top level)
 #   OUT  derived data, logs and shots (default /private/tmp/claude-501/g4a-hold)
 #   LOCKED=1  the caller already holds wf-build.lock and has booted SIM (an integration hold); skip the lock here
@@ -18,7 +18,7 @@ LOCK=/private/tmp/claude-501/wf-build.lock
 UDID=${SIM:?set SIM to the simulator UDID}
 DD=$OUT/dd; DDR=$OUT/dd-rel; LOGS=$OUT/logs; SHOTS=$OUT/shots
 mkdir -p $LOGS $SHOTS
-steps=(${@:-build unit ui shots probe release})
+steps=(${@:-build unit ui shots release})
 FLAGS=(-jobs 4 -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 -test-timeouts-enabled YES -default-test-execution-time-allowance 120)
 
 # Lock rule (lead, all builders): take the lock and boot the sim only when (a) the lock is free, (b) no
@@ -50,7 +50,7 @@ boot() {
   xcrun simctl spawn $UDID launchctl disable user/foreground/com.apple.mediaanalysisd 2>/dev/null
   xcrun simctl spawn $UDID launchctl remove com.apple.mediaanalysisd 2>/dev/null
 }
-summary() { grep -E "error:|Test Case .*failed|Executed|TEST (SUCCEEDED|FAILED)|BUILD (SUCCEEDED|FAILED)|TEST BUILD|Check ad ids|collapsible probe" $1 | tail -40; }
+summary() { grep -E "error:|Test Case .*failed|Executed|TEST (SUCCEEDED|FAILED)|BUILD (SUCCEEDED|FAILED)|TEST BUILD|Check ad ids" $1 | tail -40; }
 xb() { # name, xcodebuild args...
   local name=$1; shift
   ( cd $W && exec xcodebuild "$@" -project WordFlora.xcodeproj -scheme WordFlora "${FLAGS[@]}" ) > $LOGS/$name.log 2>&1 &
@@ -78,10 +78,6 @@ for st in $steps; do case $st in
     xb shots test-without-building "${DEST[@]}" -only-testing:WordFloraUITests/FadedBloomShotUITests
     unset TEST_RUNNER_SCREENSHOT_DIR
     ls -la $SHOTS ;;
-  probe)
-    export TEST_RUNNER_WF_LIVE_ADS=1
-    xb probe test-without-building "${DEST[@]}" -only-testing:WordFloraTests/CollapsibleTestIdProbeTests
-    unset TEST_RUNNER_WF_LIVE_ADS ;;
   release)
     zsh $W/tools/ads/check-ad-ids-test.sh | tail -1
     [ -L $W/Config/Ads.local.xcconfig ] && rm -f $W/Config/Ads.local.xcconfig
@@ -94,7 +90,7 @@ for st in $steps; do case $st in
     APP=$DDR/Build/Products/Release-iphonesimulator/WordFlora.app
     if [ -d $APP ]; then
       P=$APP/Info.plist
-      for k in AdMobBannerUnitID AdMobBannerGardenUnitID AdMobBannerGardenCollapsibleUnitID AdMobInterstitialUnitID AdMobRewardedUnitID AdMobRewardedHintUnitID AdMobRewardedWakeUnitID AdMobAppOpenUnitID AdMobNativeUnitID GADApplicationIdentifier; do
+      for k in AdMobBannerUnitID AdMobBannerGardenUnitID AdMobInterstitialUnitID AdMobRewardedUnitID AdMobRewardedHintUnitID AdMobRewardedWakeUnitID AdMobAppOpenUnitID AdMobNativeUnitID GADApplicationIdentifier; do
         v=$(/usr/libexec/PlistBuddy -c "Print :$k" $P 2>/dev/null)
         case "$v" in *3940256099942544*) t=TEST;; "") t=EMPTY;; *) t=real;; esac
         echo "$k: $t"
@@ -102,7 +98,7 @@ for st in $steps; do case $st in
       g=$(/usr/libexec/PlistBuddy -c "Print :AdMobBannerGardenUnitID" $P); h=$(/usr/libexec/PlistBuddy -c "Print :AdMobBannerUnitID" $P)
       [ "$g" = "$h" ] && echo "Garden == Home: yes" || echo "Garden == Home: NO"
       # Expect 0 for each: the Debug-only strings are compiled out, and no full Google test id ships.
-      for needle in uitest-ads-fake uitest-toast-hold uitest-adcaps-fast "-adcaps" FakeAdHost "TEST AD" uitest-store-slow uitest-store-fail debugProbeCollapsible "ca-app-pub-3940256099942544"; do
+      for needle in uitest-ads-fake uitest-toast-hold uitest-adcaps-fast "-adcaps" FakeAdHost "TEST AD" uitest-store-slow uitest-store-fail "ca-app-pub-3940256099942544"; do
         echo "binary strings '$needle': $(strings -a $APP/WordFlora | grep -c -- "$needle")"
       done
       echo "applovin in bundle: $(grep -ril applovin $APP | wc -l | tr -d ' ')"

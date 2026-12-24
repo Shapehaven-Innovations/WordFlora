@@ -2,7 +2,7 @@ import XCTest
 @testable import WordFlora
 
 /// G4b pure rules (docs/pm/g4b-builder-brief.md section 6, items 1 to 4, 6 and 7): the app-open rows, the return cue
-/// (screens, H4 cached treatment, the present check), the collapsible rows, the native rows, the consent answers, and
+/// (screens, H4 cached treatment, the present check), the native rows, the consent answers, and
 /// the never-for-under-13, unknown age and Plus table and seeded fuzz through the G4b callers.
 final class AdFormatsPolicyTests: XCTestCase {
     static let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_780_000_000))!
@@ -169,43 +169,6 @@ final class AdFormatsPolicyTests: XCTestCase {
         XCTAssertTrue(AdConsentRules.resolved(.teen, AdConsentSnapshot()).att)
     }
 
-    // MARK: 2. Collapsible rows
-
-    func testCollapsibleFromTheThirdVisitOncePerVisitTwiceADay() {
-        var i = Self.permissive(.eighteenPlus); i.completedSessions = 2
-        XCTAssertFalse(CollapsibleRules.wantsCollapsible(i, requestedThisVisit: false, caps: caps), "visit 2")
-        i.completedSessions = 3
-        XCTAssertTrue(CollapsibleRules.wantsCollapsible(i, requestedThisVisit: false, caps: caps), "visit 3")
-        XCTAssertFalse(CollapsibleRules.wantsCollapsible(i, requestedThisVisit: true, caps: caps), "one request a visit")
-        var s = i; s.session.collapsibleShown = 1
-        XCTAssertFalse(CollapsibleRules.wantsCollapsible(s, requestedThisVisit: false, caps: caps), "second in the visit")
-        var d = i; d.ledger.collapsible = 2
-        XCTAssertFalse(CollapsibleRules.wantsCollapsible(d, requestedThisVisit: false, caps: caps), "third in the day")
-    }
-
-    func testCollapsibleNeverInCalmQuietOrWithAssistiveTechButThePlainBannerStays() {
-        let cases: [(String, (inout AdInputs) -> Void)] = [
-            ("calm", { $0.calm = true }), ("quiet", { $0.quietGarden = true }),
-            ("voiceover", { $0.voiceOverOrSwitchControl = true }), ("ax size", { $0.accessibilityTextSize = true }),
-        ]
-        for (name, change) in cases {
-            var i = Self.permissive(.eighteenPlus); change(&i)
-            XCTAssertFalse(CollapsibleRules.wantsCollapsible(i, requestedThisVisit: false, caps: caps), name)
-            XCTAssertEqual(AdPolicy.decide(.banner(.garden), i, caps: caps), .yes(.adult), "\(name): the plain banner still shows")
-        }
-    }
-
-    func testCollapsibleIsCountedOnlyWhenTheAdIsCollapsible() {
-        var s = AdSessionState(), l = AdLedger()
-        CollapsibleRules.record(isCollapsible: false, session: &s, ledger: &l)
-        XCTAssertEqual(s.collapsibleShown, 0); XCTAssertEqual(l.collapsible, 0)
-        CollapsibleRules.record(isCollapsible: true, session: &s, ledger: &l)
-        XCTAssertEqual(s.collapsibleShown, 1); XCTAssertEqual(l.collapsible, 1)
-        XCTAssertTrue(CollapsibleRules.swapNow(requestedCollapsible: true, isCollapsible: false), "a plain ad from the collapsible unit swaps at once")
-        XCTAssertFalse(CollapsibleRules.swapNow(requestedCollapsible: true, isCollapsible: true))
-        XCTAssertFalse(CollapsibleRules.swapNow(requestedCollapsible: false, isCollapsible: false))
-    }
-
     // MARK: 3. Native rows
 
     private func shed(_ i: AdInputs, cached: NativeAdSlot? = nil, dropped: Bool = false, loading: Bool = false) -> NativeAdRules.Step {
@@ -281,24 +244,23 @@ final class AdFormatsPolicyTests: XCTestCase {
         return b
     }
 
-    func testNeverForUnderThirteenUnknownOrPlusThroughTheCue_TheShedAndTheGardenBanner() {
+    func testNeverForUnderThirteenUnknownOrPlusThroughTheCueAndTheShed() {
         let slot = NativeAdSlot(loadedAt: Self.noon, hasVideo: false)
         for (band, plus) in Self.blocked {
             let label = "\(String(describing: band)) plus \(plus)"
             let i = Self.permissive(band, hasPlus: plus)
-            for f in [AdFormat.appOpen, .collapsible, .native] { XCTAssertEqual(AdPolicy.decide(f, i, caps: caps), .no(.ageOrPlus), "\(f) \(label)") }
+            for f in [AdFormat.appOpen, .native] { XCTAssertEqual(AdPolicy.decide(f, i, caps: caps), .no(.ageOrPlus), "\(f) \(label)") }
             for cached in [AdTreatment?.none, .some(.none), .teen, .adult] {
                 if case .cue = start(i, cached: cached) { XCTFail("cue for \(label)") }
             }
             XCTAssertEqual(shed(i, cached: slot), .nothing(.ageOrPlus, dropCached: true), label)
             XCTAssertFalse(NativeAdRules.shows(i, slot: slot, caps: caps), label)
-            XCTAssertFalse(CollapsibleRules.wantsCollapsible(i, requestedThisVisit: false, caps: caps), label)
             XCTAssertFalse(AppOpenFlow.mayPresent(i, screen: AppOpenScreen(), cueUp: true, skipped: false, elapsed: 0, caps: caps), label)
             XCTAssertTrue(AdConsentRules.resolved(AdPolicy.treatment(ageBand: band, hasPlus: plus), AdConsentSnapshot(consentResolved: true, canRequestAds: true, trackingResolved: true)) == (false, false))
         }
     }
 
-    func testSeededFuzzNeverRaisesACueLoadsACardOrRequestsACollapsibleForUnderThirteenUnknownOrPlus() {
+    func testSeededFuzzNeverRaisesACueOrLoadsACardForUnderThirteenUnknownOrPlus() {
         let seed: UInt64 = 0x0064_4B5A_FE20_2611
         var rng = SplitMix64(seed: seed)
         var checked = 0
@@ -323,8 +285,8 @@ final class AdFormatsPolicyTests: XCTestCase {
             case .show, .load: XCTFail("seed \(String(seed, radix: 16)) case \(k): native"); return
             case .nothing: break
             }
-            if NativeAdRules.shows(i, slot: slot, caps: c) || CollapsibleRules.wantsCollapsible(i, requestedThisVisit: rng.next() & 1 == 1, caps: c) {
-                XCTFail("seed \(String(seed, radix: 16)) case \(k): shed or collapsible"); return
+            if NativeAdRules.shows(i, slot: slot, caps: c) {
+                XCTFail("seed \(String(seed, radix: 16)) case \(k): shed"); return
             }
             checked += 1
         }
@@ -336,11 +298,23 @@ final class AdFormatsPolicyTests: XCTestCase {
             let i = Self.permissive(band)
             XCTAssertEqual(start(i), .cue(t, awaitingEntitlements: false))
             XCTAssertEqual(shed(i), .load(t))
-            XCTAssertTrue(CollapsibleRules.wantsCollapsible(i, requestedThisVisit: false, caps: caps))
         }
     }
 
     // MARK: 7. Ledger
+
+    /// The upgrade from 1.3, which saved a `collapsible` count: the ledger still reads with every other count intact.
+    func testASavedLedgerWithACollapsibleCountStillDecodes() throws {
+        var l = AdLedger(day: AdLedger.dayKey(Self.noon), lastFullScreenAt: Self.noon, whisperBanked: true)
+        l.appOpen = 1; l.nativeLoads = 3; l.fullScreen = 4
+        l.adWater = 1; l.adHint = 2; l.adWake = 1; l.freeWater = 3; l.freeHint = 1; l.freeWake = 1
+        var saved = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(l.json.utf8)) as? [String: Any])
+        saved["collapsible"] = 2
+        let decoded = AdLedger.decode(String(decoding: try JSONSerialization.data(withJSONObject: saved), as: UTF8.self))
+        XCTAssertEqual(decoded.appOpen, 1)
+        XCTAssertEqual(decoded.nativeLoads, 3)
+        XCTAssertEqual(decoded, l, "the old count is ignored and nothing else is lost")
+    }
 
     func testTheCachedTreatmentRoundTripsSurvivesANewDayAndReadsEmptyWhenCorrupt() {
         var l = AdLedger(day: AdLedger.dayKey(Self.noon))
@@ -350,9 +324,9 @@ final class AdFormatsPolicyTests: XCTestCase {
             XCTAssertEqual(AdLedger.decode(l.json).lastTreatment, t)
         }
         l.lastTreatment = .teen
-        l.appOpen = 1; l.collapsible = 2; l.nativeLoads = 3
+        l.appOpen = 1; l.nativeLoads = 3
         let next = l.rolled(to: Self.noon.addingTimeInterval(86_400))
-        XCTAssertEqual([next.appOpen, next.collapsible, next.nativeLoads], [0, 0, 0], "the new counts start fresh each day")
+        XCTAssertEqual([next.appOpen, next.nativeLoads], [0, 0], "the new counts start fresh each day")
         XCTAssertEqual(next.lastTreatment, .teen, "the cached treatment stays")
         XCTAssertNil(AdLedger.decode("{broken").lastTreatment)
         XCTAssertNil(AdLedger.decode(#"{"day":20261108,"cachedTreatment":"maybe"}"#).lastTreatment, "an unknown value is no cache")

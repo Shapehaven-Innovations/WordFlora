@@ -51,7 +51,7 @@ struct GardenView: View {
             .readableColumn(Space.readableWide)
         }
         .frostLanternBackground(app.showsWinterScene)
-        .safeAreaInset(edge: .bottom) { GardenBannerSlot(height: $bannerHeight) }     // G4b: collapsible first, then plain
+        .safeAreaInset(edge: .bottom) { GardenBannerSlot(height: $bannerHeight) }
         .task(id: app.entitlements.hasLoaded) { await app.prepareBannerIfAllowed() }
         .onAppear { app.markWeatherSeen(); app.syncGlasshouse() }      // witnessed first: opening the garden on a weather day starts its look
         .navigationTitle("My Garden")

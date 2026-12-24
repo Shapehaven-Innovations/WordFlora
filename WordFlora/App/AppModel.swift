@@ -25,7 +25,7 @@ final class AppModel {
     @ObservationIgnored var gameCenterSyncTask: Task<Void, Never>?
     let entitlements: EntitlementService
     let ads = AdsService()
-    /// G4b: the return cue and app-open ad, the native Shed card and the collapsible Garden banner (AppModel+AdFormats).
+    /// G4b: the return cue and app-open ad, and the native Shed card (AppModel+AdFormats).
     let adFormats = AdFormatsService()
     let reminders: ReminderScheduler
     private var lastPeakAt: Date?

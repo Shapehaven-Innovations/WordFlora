@@ -7,10 +7,10 @@ final class AdPolicyTests: XCTestCase {
     static let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_780_000_000))!
     static let bands: [AgeBand?] = [nil, .under13, .thirteenPlus, .eighteenPlus]
     static let formats: [AdFormat] = [
-        .banner(.home), .banner(.garden), .collapsible, .interstitial(.oneMore), .interstitial(.playSoonAfterEnough),
+        .banner(.home), .banner(.garden), .interstitial(.oneMore), .interstitial(.playSoonAfterEnough),
         .appOpen, .native, .rewarded(.water), .rewarded(.hint), .rewarded(.wake),
     ]
-    /// The formats G4a ships (app open, collapsible and native callers are G4b; their rules are still tested here).
+    /// The formats G4a ships (app open and native callers are G4b; their rules are still tested here).
     static let g4aFormats: [AdFormat] = [.banner(.home), .banner(.garden), .interstitial(.oneMore), .interstitial(.playSoonAfterEnough),
                                          .rewarded(.water), .rewarded(.hint), .rewarded(.wake)]
 
@@ -86,14 +86,14 @@ final class AdPolicyTests: XCTestCase {
         i.hasPlus = hasPlus
         i.entitlementsLoaded = b(); i.quietGarden = b(); i.calm = b(); i.onboardingComplete = b()
         i.completedSessions = n(20); i.isNight = b(); i.roundInProgress = b(); i.aroundDailyBloom = b()
-        i.lastRoundWasLoss = b(); i.pendingCeremony = b(); i.reduceMotion = b(); i.voiceOverOrSwitchControl = b()
-        i.accessibilityTextSize = b(); i.onPaywall = b(); i.sheetUp = b(); i.appOpenUnitSet = b(); i.nativeUnitSet = b()
+        i.lastRoundWasLoss = b(); i.pendingCeremony = b(); i.reduceMotion = b();
+        i.onPaywall = b(); i.sheetUp = b(); i.appOpenUnitSet = b(); i.nativeUnitSet = b()
         i.session = AdSessionState(startedAt: now, fullScreenShown: n(6), pushedShown: n(4), rewardedShown: n(4),
-                                   collapsibleShown: n(2), lastBackgroundAt: d(), roundWasInProgressAtBackground: b(),
+                                   lastBackgroundAt: d(), roundWasInProgressAtBackground: b(),
                                    launchedFromLink: b(), quietVisit: b(), consentResolved: b(), attResolved: b(), rewardedLoadFailed: b())
         var l = AdLedger(day: b() ? AdLedger.dayKey(now) : n(30_000_000), lastFullScreenAt: d(), lastAppOpenAt: d(),
                          lastNativeLoadAt: d(), lastBackgroundAt: d(), whisperBanked: b())
-        l.appOpen = n(3); l.collapsible = n(3); l.nativeLoads = n(8); l.fullScreen = n(10)
+        l.appOpen = n(3); l.nativeLoads = n(8); l.fullScreen = n(10)
         l.adWater = n(4); l.adHint = n(3); l.adWake = n(2); l.freeWater = n(4); l.freeHint = n(3); l.freeWake = n(2)
         i.ledger = l
         i.synced = SyncedAdCounters(lastAdAt: d(), adsToday: n(8), rewardedToday: n(7))
@@ -146,7 +146,7 @@ final class AdPolicyTests: XCTestCase {
         func n(_ m: UInt64) -> Int { Int(rng.next() % m) }
         c.pushedPerDay = n(100); c.pushedPerSession = n(100); c.fullScreenPerDay = n(100); c.fullScreenPerSession = n(100)
         c.gapToPushed = 0; c.gapToRewarded = 0; c.gapToAppOpen = 0; c.appOpenMinSessions = 0; c.appOpenMinBackground = 0
-        c.appOpenPerDay = 100; c.collapsibleMinSessions = 0; c.collapsiblePerDay = 100; c.collapsiblePerSession = 100
+        c.appOpenPerDay = 100;
         c.nativeMinSessions = 0; c.nativeLoadsPerDay = 100; c.nativeLoadGap = 0
         c.rewardedPerDay = 100; c.rewardedPerSession = 100; c.waterPerDay = 100; c.hintPerDay = 100; c.wakePerDay = 100
         return c
@@ -418,7 +418,7 @@ final class AdPolicyTests: XCTestCase {
     func testTheLedgerRoundTripsThroughJSON() {
         var l = AdLedger(day: 20261108, lastFullScreenAt: Self.noon, lastAppOpenAt: Self.noon.addingTimeInterval(-60),
                          lastNativeLoadAt: nil, lastBackgroundAt: Self.noon.addingTimeInterval(-7200), whisperBanked: true)
-        l.appOpen = 1; l.collapsible = 2; l.nativeLoads = 3; l.fullScreen = 4
+        l.appOpen = 1; l.nativeLoads = 3; l.fullScreen = 4
         l.adWater = 1; l.adHint = 2; l.adWake = 1; l.freeWater = 3; l.freeHint = 1; l.freeWake = 1
         XCTAssertEqual(AdLedger.decode(l.json), l)
     }

@@ -2,7 +2,7 @@ import XCTest
 
 /// G4b formats with the Debug fakes (`-uitest-ads-fake`: the SDK never starts; a plain "TEST AD" screen, a fake native
 /// asset set drawn by the real card, and labelled fake banners). The return cue and app-open ad, the Shed's
-/// "SPONSORED" card and the collapsible Garden banner, with the never-over matrix and the audits
+/// "SPONSORED" card and the Garden banner, with the never-over matrix and the audits
 /// (docs/pm/g4b-builder-brief.md sections 6 and 7).
 final class AdFormatsG4bUITests: XCTestCase {
     let app = XCUIApplication()
@@ -172,27 +172,13 @@ final class AdFormatsG4bUITests: XCTestCase {
         XCTAssertFalse(sponsored.waitForExistence(timeout: 2))
     }
 
-    // MARK: Collapsible Garden banner
+    // MARK: Garden banner
 
-    func testTheGardenBannerIsCollapsibleOnceAVisitThenPlain() {
+    func testTheGardenBannerIsThePlainOneFromTheFirstVisit() {
         launch([])
         openGarden()
-        XCTAssertTrue(element("gardenBanner.fake.collapsible").waitForExistence(timeout: 5), "the first Garden banner of the visit")
+        XCTAssertTrue(element("gardenBanner.fake.plain").waitForExistence(timeout: 5), "the first Garden banner of the visit")
         XCTAssertTrue(app.buttons["Go ad-free"].exists)
-        app.navigationBars.buttons.firstMatch.tap()
-        openGarden()
-        XCTAssertTrue(element("gardenBanner.fake.plain").waitForExistence(timeout: 5), "then the ordinary banner")
-        XCTAssertFalse(element("gardenBanner.fake.collapsible").exists)
-    }
-
-    func testVoiceOverAndAccessibilitySizesGetThePlainBanner() {
-        launch(["-uitest-voiceover"])
-        openGarden()
-        XCTAssertTrue(element("gardenBanner.fake.plain").waitForExistence(timeout: 5), "VoiceOver")
-        app.terminate()
-        launch(["-UIPreferredContentSizeCategoryName", UIContentSizeCategory.accessibilityExtraExtraExtraLarge.rawValue])
-        openGarden()
-        XCTAssertTrue(element("gardenBanner.fake.plain").waitForExistence(timeout: 5), "an accessibility text size")
     }
 
     // MARK: Audits (light and dark, default and the largest accessibility size; screenshots kept)
@@ -276,7 +262,7 @@ final class AdFormatsG4bUITests: XCTestCase {
         audit(tag("shed-native", size: size, dark: dark))
     }
 
-    /// The Garden with the collapsible fake banner and its caption row.
+    /// The Garden with the fake banner and its caption row.
     private func auditGardenBanner(size: String, dark: Bool) {
         launchForAudit([], size: size, dark: dark)
         openGarden()

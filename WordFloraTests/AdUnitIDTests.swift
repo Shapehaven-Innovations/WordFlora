@@ -6,7 +6,6 @@ import XCTest
 final class AdUnitIDTests: XCTestCase {
     private let home = "ca-app-pub-1111111111111111/1111111111"
     private let garden = "ca-app-pub-1111111111111111/2222222222"
-    private let collapsible = "ca-app-pub-1111111111111111/3333333333"
     private let water = "ca-app-pub-1111111111111111/4444444444"
     private let hint = "ca-app-pub-1111111111111111/5555555555"
     private let wake = "ca-app-pub-1111111111111111/6666666666"
@@ -15,14 +14,14 @@ final class AdUnitIDTests: XCTestCase {
     private let native = "ca-app-pub-1111111111111111/9999999999"
 
     private var full: [String: Any] {
-        [AdUnit.banner.rawValue: home, AdUnit.bannerGarden.rawValue: garden, AdUnit.bannerGardenCollapsible.rawValue: collapsible,
+        [AdUnit.banner.rawValue: home, AdUnit.bannerGarden.rawValue: garden,
          AdUnit.rewarded.rawValue: water, AdUnit.rewardedHint.rawValue: hint, AdUnit.rewardedWake.rawValue: wake,
          AdUnit.interstitial.rawValue: interstitial, AdUnit.appOpen.rawValue: appOpen, AdUnit.native.rawValue: native]
     }
 
     // 1. Fallback chain, for a missing key and for an empty one (and an unresolved build setting).
     func testTheFallbackChainForMissingEmptyAndUnresolvedKeys() {
-        XCTAssertEqual(AdUnit.allCases.count, 9)
+        XCTAssertEqual(AdUnit.allCases.count, 8)
         for unit in AdUnit.allCases { XCTAssertEqual(AdUnit.id(unit, info: full), (full[unit.rawValue] as! String), "\(unit)") }
         for blank in [nil, "", "  ", "$(ADMOB_X_ID)"] as [String?] {
             func info(_ drop: AdUnit...) -> [String: Any] {
@@ -32,8 +31,6 @@ final class AdUnitIDTests: XCTestCase {
             }
             let label = blank ?? "missing"
             XCTAssertEqual(AdUnit.id(.bannerGarden, info: info(.bannerGarden)), home, "Garden -> Home (\(label))")
-            XCTAssertEqual(AdUnit.id(.bannerGardenCollapsible, info: info(.bannerGardenCollapsible)), garden, "collapsible -> Garden (\(label))")
-            XCTAssertEqual(AdUnit.id(.bannerGardenCollapsible, info: info(.bannerGardenCollapsible, .bannerGarden)), home, "collapsible -> Home (\(label))")
             XCTAssertEqual(AdUnit.id(.rewardedHint, info: info(.rewardedHint)), water, "hint -> water (\(label))")
             XCTAssertEqual(AdUnit.id(.rewardedWake, info: info(.rewardedWake)), water, "wake -> water (\(label))")
             XCTAssertEqual(AdUnit.id(.appOpen, info: info(.appOpen)), "", "app open off (\(label))")
